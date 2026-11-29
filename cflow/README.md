@@ -2267,4 +2267,6 @@ through Scheduler destruction. Close subscriptions, disarm waitables
 and perform destruction outside callbacks on the captured owner.
 The existing owner Scheduler CTest covers real monotonic deadlines,
 capacity, reentrant admission, foreign-thread rejection, promotion and
-exact cancellation/finalization; no extra test target.
+exact cancellation/finalization; no extra test target. A real Timer Publisher
+WAIT also exercises bounded promotion behind a full shared FIFO, wake on
+the captured owner, rearm after delivery and pending Timer destruction.

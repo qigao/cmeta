@@ -27,10 +27,10 @@ concurrency:
   group: cmeta-sdk-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
-  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || vars.VCPKG_CACHE_VERSION }}
-  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || vars.SALTS_BASE_VERSION }}
-  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || vars.SALTS_CORE_VERSION }}
-  SALTS_CORE_REF: ${{ inputs.salts_cnet_ref || vars.SALTS_CORE_REF }}
+  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
+  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.22' }}
+  SALTS_CORE_REF: ${{ inputs.salts_cnet_ref || '2fe2ba29803d874dd5106998b537d3acd55338fe' }}
 jobs:
   prepare:
     name: Download shared SDK inputs once

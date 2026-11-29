@@ -38,7 +38,7 @@ CMake does not load dotenv files or restore SDKs implicitly.
 ## Upstream dependency versions
 
 CMeta 0.1.7 selects SaltsBase 0.1.8 and vcpkg-cache 0.1.3.
-The formal native test graph uses SaltsCNet 0.1.12 with the same Base SDK;
+The formal native test graph uses SaltsCNet 0.1.22 with the same Base SDK;
 the existing `SALTSCORE_ROOT` input selects the `SaltsCNet` package prefix.
 The tests link the shared `Salts::CNet` target, so they do not resolve the
 unused static Crypto target's GmSSL dependency. Production CMeta does not
@@ -80,13 +80,13 @@ the dependency SDK implicitly. Existing host-tool package locks remain exact.
 CI uses the same named repository Actions variables and selects local shared
 actions from the chosen infrastructure checkout. SaltsBase and SaltsCNet
 prepare jobs resolve once, then distribute generated locks and verified blobs
-to all matrix workers. Set the CI variables before enabling these changes;
-the selected infrastructure release must contain `resolve-release`.
-For 0.1.7, CI variables select `SALTS_BASE_VERSION=0.1.8`,
-`SALTS_CORE_VERSION=0.1.12` and
-`SALTS_CORE_REF=a29cea5465b5423e512cb63a17d5e76b84f2fdad` (CNet's published
-0.1.12 source); `VCPKG_CACHE_VERSION` remains `0.1.3`. Activate these alongside
-the source update so the source-selected CNet test SDK uses the same Base.
+to all matrix workers. For 0.1.12, PR and master CI pin
+`SALTS_BASE_VERSION=0.1.11`, `VCPKG_CACHE_VERSION=0.1.9`,
+`SALTS_CORE_VERSION=0.1.22` and
+`SALTS_CORE_REF=2fe2ba29803d874dd5106998b537d3acd55338fe` (the published
+CNet 0.1.22 source). Manual dispatch can explicitly choose another matched
+set; release qualification uses the pinned set. No stale repository variable
+or older SDK fallback. CNet remains a test-only source SDK.
 
 This keeps consumer version policy in the environment, asset digests in the
 upstream release, and generated restore locks in build inputs. Updating a
@@ -177,6 +177,14 @@ migration does not move or republish it; the split SDK requires its own release
 qualification.
 
 ## CI qualification
+
+CMeta 0.1.12 includes the monotonic delayed owner-only CFlow Scheduler.
+It uses the existing Owner Executor's sole ready queue and bounded timer
+admission, with explicit next deadline and owner-affine cancellation. The
+existing owner Scheduler test now also drives a real Timer Publisher WAIT
+through that production clock and queue, including rearm and disarm.
+See [CFlow scheduling](cflow/README.md). A native ORM/Wasm composition gate
+still requires the released, matched SDKs; this test is not a database test.
 
 CI downloads and verifies the selected Base/cache releases once, then passes
 the same locked blobs and infrastructure snapshot to twelve Base profiles.
