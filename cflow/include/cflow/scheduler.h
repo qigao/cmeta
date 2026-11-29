@@ -2,6 +2,7 @@
 #define CFLOW_SCHEDULER_H
 
 #include <cflow/executor.h>
+#include <cflow/time.h>
 #include <cmeta/interface.h>
 
 #include <stdbool.h>
@@ -155,6 +156,34 @@ bool cflow_scheduler_manual_init_with_capacity(cflow_scheduler *scheduler,
 bool cflow_scheduler_owner_bind(cflow_scheduler *scheduler,
                                 cflow_executor *owner_executor,
                                 size_t ready_capacity);
+
+/** Bind delayed work to the SAME caller-owned Executor with the monotonic
+ * system clock. Unlike concurrent-admission owner_bind, admission, cancellation,
+ * shutdown and driving of this Scheduler are restricted to the captured owner.
+ * Callbacks never run inline or on another thread. Delays and now() use ms.
+ *
+ * ready_capacity bounds admitted Executor descriptors (including tombstones);
+ * timer_capacity independently bounds delayed tasks. Due tasks join the shared
+ * Executor FIFO only when ready admission succeeds; a full Executor retains the
+ * accepted timer and progresses existing work. No extra worker or ready queue.
+ *
+ * The host must recompute next_deadline and Executor readiness before sleeping,
+ * use its existing wake mechanism for external Executor posts, and drive a finite
+ * run_until_idle quantum on wake. Advance never changes the system clock.
+ * Scheduler shutdown cancels unpromoted timers and drains already-admitted
+ * ready work. Close subscriptions and disarm waits before destroy; the borrowed
+ * Executor must stay open until Scheduler destruction finishes. Destroy is
+ * an owner-only control operation, never a callback.
+ */
+bool cflow_scheduler_owner_bind_delayed(cflow_scheduler *scheduler,
+                                        cflow_executor *owner_executor,
+                                        size_t ready_capacity,
+                                        size_t timer_capacity);
+/** Earliest unpromoted deadline in system monotonic ns (hrtime clock domain).
+ * Owner-only, false if no delayed tasks. Ready work is reported by the borrowed
+ * Executor; a due timer may still need a ready slot before promotion. */
+bool cflow_scheduler_owner_next_deadline(const cflow_scheduler *scheduler,
+                                         cflow_deadline *out);
 
 bool cflow_scheduler_worker_init(cflow_scheduler *scheduler, size_t workers);
 bool cflow_scheduler_worker_init_with_capacity(cflow_scheduler *scheduler,
