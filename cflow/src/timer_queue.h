@@ -60,6 +60,11 @@ bool cflow_timer_queue_take_any(cflow_timer_queue *queue,
                                 cflow_timer_task *out);
 bool cflow_timer_queue_next_deadline(const cflow_timer_queue *queue,
                                      cflow_deadline *out);
+/* Borrow a copy of the earliest due record; leave id/order intact until
+ * the consumer has successfully reserved its destination. */
+bool cflow_timer_queue_peek_ready(const cflow_timer_queue *queue,
+                                  cflow_instant now,
+                                  cflow_timer_task *out);
 bool cflow_timer_queue_take_ready(cflow_timer_queue *queue,
                                   cflow_instant now,
                                   cflow_timer_task *out);

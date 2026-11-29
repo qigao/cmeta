@@ -1,4 +1,5 @@
 #include <cflow/executor.h>
+#include <core/clock.h>
 #include <cflow/scheduler.h>
 #include <threads/threads.h>
 #include "scheduler_internal.h"
@@ -139,7 +140,162 @@ static void owner_sched_record(void *user) {
     if (index >= 0 && index < 4) p->seen[index] = item->value;
 }
 
+typedef struct delayed_reentry {
+    cflow_scheduler *scheduler;
+    owner_order_task *task;
+    cflow_schedule_result result;
+} delayed_reentry;
+
+static void owner_delayed_reenter(void *user) {
+    delayed_reentry *r = (delayed_reentry *)user;
+    r->result = cflow_scheduler_try_post_after(
+        r->scheduler, 60000u, owner_sched_record, r->task);
+}
+
+static bool wait_monotonic_until(uint64_t deadline_ns) {
+    for (unsigned i = 0u; i < 1000u; ++i) {
+        if (hrtime() >= deadline_ns) return true;
+        sleep_ms(1u);
+    }
+    return false;
+}
+
 suite("CFlow shared-owner Concurrent Scheduler") {
+    it("promotes monotonic timers in deadline order without dropping admitted work at shared FIFO capacity") {
+        cflow_executor executor = {0};
+        cflow_scheduler scheduler = {0};
+        owner_queue_order order = {0};
+        owner_order_task tasks[] = {{&order, 0}, {&order, 1}, {&order, 2}};
+        order.owner = sync_thread_current_token();
+        check_true(cflow_executor_owner_init_with_capacity(&executor, 1u, NULL, NULL));
+        check_true(cflow_scheduler_owner_bind_delayed(&scheduler, &executor, 1u, 2u));
+        check_true(cflow_scheduler_has(&scheduler, CMETA_SCHED_CAP_DELAYED));
+        check_false(cflow_scheduler_has(&scheduler, CMETA_SCHED_CAP_CONCURRENT));
+        check_false(cflow_scheduler_has(&scheduler, CMETA_SCHED_CAP_MANUAL_CLOCK));
+
+        check_equal(cflow_executor_try_post(&executor, owner_sched_record, &tasks[0]),
+                    CFLOW_ADMISSION_ACCEPTED);
+        const uint64_t before = hrtime();
+        const cflow_schedule_result first = cflow_scheduler_try_post_after(
+            &scheduler, 1u, owner_sched_record, &tasks[1]);
+        const cflow_schedule_result second = cflow_scheduler_try_post_after(
+            &scheduler, 2u, owner_sched_record, &tasks[2]);
+        const uint64_t after = hrtime();
+        check_equal(first.status, CFLOW_ADMISSION_ACCEPTED);
+        check_equal(second.status, CFLOW_ADMISSION_ACCEPTED);
+        check_equal(cflow_scheduler_try_post_after(
+            &scheduler, 1u, owner_sched_record, &tasks[0]).status, CFLOW_ADMISSION_FULL);
+        cflow_deadline next = {0};
+        check_true(cflow_scheduler_owner_next_deadline(&scheduler, &next));
+        check_true(next.ns >= before + UINT64_C(1000000));
+        check_true(next.ns <= after + UINT64_C(1000000));
+        check_true(wait_monotonic_until(after + UINT64_C(2000000)));
+        check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)1u);
+        cflow_scheduler_stats stats = {0};
+        check_true(cflow_scheduler_get_stats(&scheduler, &stats));
+        check_equal(stats.timer_pending, (size_t)2u);
+        check_equal(atomic_load(&order.count), 1);
+        check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)1u);
+        check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)1u);
+        check_equal(atomic_load(&order.count), 3);
+        check_equal(order.seen[0], 0);
+        check_equal(order.seen[1], 1);
+        check_equal(order.seen[2], 2);
+        check_equal(atomic_load(&order.wrong_owner), 0);
+        check_false(cflow_scheduler_owner_next_deadline(&scheduler, &next));
+
+        /* Reentrant delayed admission uses a separate bounded timer slot,
+         * not a recursive owner execution or an extra ready queue. */
+        delayed_reentry reentry = {&scheduler, &tasks[0], {0}};
+        check_not_equal(cflow_scheduler_post(&scheduler, owner_delayed_reenter, &reentry),
+                        (cflow_task_id)0u);
+        check_true(cflow_scheduler_run_one(&scheduler));
+        check_equal(reentry.result.status, CFLOW_ADMISSION_ACCEPTED);
+        check_true(cflow_scheduler_owner_next_deadline(&scheduler, &next));
+        check_true(next.ns > hrtime());
+        const uint64_t now = cflow_scheduler_now(&scheduler);
+        check_equal(cflow_scheduler_advance(&scheduler, 60000u), (size_t)0u);
+        check_true(cflow_scheduler_now(&scheduler) >= now);
+        check_false(cflow_scheduler_run_one(&scheduler));
+        check_true(cflow_scheduler_cancel(&scheduler, reentry.result.task_id));
+        check_true(cflow_scheduler_wait_idle(&scheduler));
+        cflow_scheduler_destroy(&scheduler);
+        cflow_executor_destroy(&executor);
+    }
+
+    it("settles unpromoted and promoted timer cancellation on the owner and cancels future timers at shutdown") {
+        cflow_executor executor = {0};
+        cflow_scheduler scheduler = {0};
+        owner_scheduler_probe probe = {0};
+        probe.owner = sync_thread_current_token();
+        const cflow_executor_task task = {
+            owner_sched_run, owner_sched_cancel, owner_sched_finalize, &probe
+        };
+        check_true(cflow_executor_owner_init_with_capacity(&executor, 2u, NULL, NULL));
+        check_true(cflow_scheduler_owner_bind_delayed(&scheduler, &executor, 1u, 2u));
+
+        cflow_schedule_result delayed = {0};
+        check_true(cflow_scheduler_try_post_task_after_internal(&scheduler, 60000u,
+                                                                 &task, &delayed));
+        check_equal(delayed.status, CFLOW_ADMISSION_ACCEPTED);
+        owner_scheduler_sender sender = {0};
+        sender.scheduler = &scheduler;
+        sender.probe = &probe;
+        sender.count = 1;
+        sync_thread_t foreign = NULL;
+        check_equal(sync_thread_create(&foreign, owner_sched_produce, &sender), 0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&sender.rejected), 1);
+        check_equal(atomic_load(&sender.foreign_drive), 0);
+        owner_cancel_sender cancel = {0};
+        cancel.scheduler = &scheduler;
+        cancel.task_id = delayed.task_id;
+        check_equal(sync_thread_create(&foreign, owner_sched_cancel_foreign, &cancel), 0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_false(atomic_load(&cancel.accepted));
+        check_true(cflow_scheduler_cancel(&scheduler, delayed.task_id));
+        check_equal(cflow_scheduler_pending(&scheduler), (size_t)0u);
+
+        check_true(cflow_scheduler_try_post_task_after_internal(&scheduler, 1u, &task, &delayed));
+        check_equal(delayed.status, CFLOW_ADMISSION_ACCEPTED);
+        check_equal(cflow_executor_try_post(&executor, owner_sched_run, &probe),
+                    CFLOW_ADMISSION_ACCEPTED);
+        cflow_deadline next = {0};
+        check_true(cflow_scheduler_owner_next_deadline(&scheduler, &next));
+        check_true(wait_monotonic_until(next.ns));
+        check_true(cflow_scheduler_run_one(&scheduler)); /* older direct task */
+        check_false(cflow_scheduler_owner_next_deadline(&scheduler, &next));
+        check_true(cflow_scheduler_cancel(&scheduler, delayed.task_id));
+        check_equal(cflow_scheduler_pending(&scheduler), (size_t)1u); /* tombstone */
+        check_true(cflow_scheduler_run_one(&scheduler));
+
+        check_true(cflow_scheduler_try_post_task_after_internal(&scheduler, 60000u, &task, &delayed));
+        check_equal(delayed.status, CFLOW_ADMISSION_ACCEPTED);
+        cflow_schedule_result immediate = {0};
+        check_true(cflow_scheduler_try_post_task_after_internal(&scheduler, 0u, &task, &immediate));
+        check_equal(immediate.status, CFLOW_ADMISSION_ACCEPTED);
+        check_true(cflow_scheduler_shutdown(&scheduler));
+        check_equal(cflow_scheduler_try_post_after(
+            &scheduler, 1u, owner_sched_run, &probe).status, CFLOW_ADMISSION_CLOSED);
+        cflow_scheduler_stats stats = {0};
+        check_true(cflow_scheduler_get_stats(&scheduler, &stats));
+        check_equal(stats.cancelled_on_shutdown, (size_t)1u);
+        check_equal(stats.timer_pending, (size_t)0u);
+        check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)1u);
+        check_true(cflow_scheduler_wait_idle(&scheduler));
+        check_equal(atomic_load(&probe.cancels), 3);
+        check_equal(atomic_load(&probe.finalizers), 4);
+        check_equal(atomic_load(&probe.runs), 2);
+        check_equal(atomic_load(&probe.wrong_owner), 0);
+        check_equal(atomic_load(&probe.cancel_off_owner), 0);
+        cflow_scheduler_destroy(&scheduler);
+        check_equal(cflow_executor_try_post(&executor, owner_sched_run, &probe),
+                    CFLOW_ADMISSION_ACCEPTED);
+        check_true(cflow_executor_run_one(&executor));
+        check_equal(atomic_load(&probe.runs), 3);
+        cflow_executor_destroy(&executor);
+    }
+
     it("rejects unsupported bindings and shares the existing Executor queue") {
         cflow_executor executor = {0};
         cflow_executor manual = {0};

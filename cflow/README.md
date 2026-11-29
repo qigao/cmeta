@@ -2238,3 +2238,33 @@ rules, plus profiling evidence for the added path.
 Associative containers intentionally require an explicit semantic view:
 `stream_keys(&map, &s)`, `stream_values(&map, &s)`, or `stream_entries(&map, &s)`. This avoids making a Map's
 default stream element ambiguous.
+
+### Monotonic delayed work on an existing owner
+
+`cflow_scheduler_owner_bind_delayed(scheduler, executor, ready_capacity,
+timer_capacity)` is the owner-only delayed policy of the shared-owner
+Scheduler. It uses the existing bounded timer queue, system monotonic
+clock and the borrowed Owner Executor's ready FIFO. Unlike
+`cflow_scheduler_owner_bind` (concurrent admission, zero delay), all
+delayed-policy admissions and cancellations are serialized on the
+captured owner. It advertises DELAYED, not CONCURRENT or MANUAL_CLOCK.
+No timer thread, hidden worker, virtual clock or parallel ready queue.
+
+The host drives finite `cflow_scheduler_run_until_idle` quanta and checks
+its Executor for ready work. If idle, use
+`cflow_scheduler_owner_next_deadline` (absolute monotonic nanoseconds)
+to bound the host's existing wait; recompute it after each progress/wake.
+The Executor's existing wake handles external Executor posts.
+Milliseconds are used for Scheduler delays and now(); advance cannot
+change the system clock. Each drive promotes at most one due timer.
+Full ready admission retains the same timer id/slot and drains older
+Executor work instead of dropping or duplicating the accepted task.
+Cancellation before promotion removes the timer; after promotion the
+existing descriptor tombstone retains the slot through settlement.
+Shutdown cancels unpromoted timers and drains ready descriptors, without
+shutting down the borrowed Executor. The Executor must remain open
+through Scheduler destruction. Close subscriptions, disarm waitables
+and perform destruction outside callbacks on the captured owner.
+The existing owner Scheduler CTest covers real monotonic deadlines,
+capacity, reentrant admission, foreign-thread rejection, promotion and
+exact cancellation/finalization; no extra test target.

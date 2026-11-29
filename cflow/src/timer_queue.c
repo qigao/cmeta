@@ -129,13 +129,26 @@ bool cflow_timer_queue_next_deadline(const cflow_timer_queue *queue,
     return true;
 }
 
+static size_t ready_index(const cflow_timer_queue *queue, cflow_instant now) {
+    if (!queue || queue->count == 0u) return SIZE_MAX;
+    const size_t index = earliest_index(queue);
+    return queue->items[index].deadline.ns <= now.ns ? index : SIZE_MAX;
+}
+
+bool cflow_timer_queue_peek_ready(const cflow_timer_queue *queue,
+                                  cflow_instant now,
+                                  cflow_timer_task *out) {
+    const size_t index = ready_index(queue, now);
+    if (index == SIZE_MAX || !out) return false;
+    *out = queue->items[index];
+    return true;
+}
+
 bool cflow_timer_queue_take_ready(cflow_timer_queue *queue,
                                   cflow_instant now,
                                   cflow_timer_task *out) {
-    size_t index;
-    if (!queue || queue->count == 0u || !out) return false;
-    index = earliest_index(queue);
-    if (index == SIZE_MAX || queue->items[index].deadline.ns > now.ns) return false;
+    const size_t index = ready_index(queue, now);
+    if (index == SIZE_MAX || !out) return false;
     *out = queue->items[index];
     remove_at(queue, index);
     return true;
