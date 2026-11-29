@@ -1,6 +1,7 @@
 #include <cflow/executor.h>
 #include <core/clock.h>
 #include <cflow/scheduler.h>
+#include <cflow/publishers.h>
 #include <threads/threads.h>
 #include "scheduler_internal.h"
 #include <tinytest.h>
@@ -293,6 +294,73 @@ suite("CFlow shared-owner Concurrent Scheduler") {
                     CFLOW_ADMISSION_ACCEPTED);
         check_true(cflow_executor_run_one(&executor));
         check_equal(atomic_load(&probe.runs), 3);
+        cflow_executor_destroy(&executor);
+    }
+
+    it("drives real Timer Publisher WAIT and rearm on the production delayed owner, and disarms before destruction") {
+        cflow_executor executor = {0};
+        cflow_scheduler scheduler = {0};
+        cflow_publisher fast = {0}, slow = {0};
+        owner_scheduler_probe fast_wake = {0}, slow_wake = {0}, direct = {0};
+        fast_wake.owner = slow_wake.owner = direct.owner = sync_thread_current_token();
+        check_true(cflow_executor_owner_init_with_capacity(&executor, 1u, NULL, NULL));
+        check_true(cflow_scheduler_owner_bind_delayed(&scheduler, &executor, 1u, 2u));
+
+        cflow_publish_context ctx = {&scheduler};
+        size_t value = SIZE_MAX;
+        check_true(cflow_publisher_from_timer(&slow, 1u, 60000u));
+        cflow_step pending = cflow_publisher_resume(&slow, &ctx, &value);
+        check_equal(pending.kind, CFLOW_STEP_WAIT);
+        check_true(cflow_waitable_arm(
+            &pending.waitable, (cflow_waker){owner_sched_run, &slow_wake}));
+        check_true(cflow_publisher_from_timer(&fast, 2u, 1u));
+
+        for (size_t expected = 0u; expected < 2u; ++expected) {
+            cflow_step step = cflow_publisher_resume(&fast, &ctx, &value);
+            check_equal(step.kind, CFLOW_STEP_WAIT);
+            check_true(cflow_waitable_arm(
+                &step.waitable, (cflow_waker){owner_sched_run, &fast_wake}));
+            cflow_deadline due = {0};
+            check_true(cflow_scheduler_owner_next_deadline(&scheduler, &due));
+            check_true(wait_monotonic_until(due.ns));
+
+            /* A ready non-timer owner task fills the sole FIFO slot. The
+             * accepted Timer wait must survive one bounded drive quantum. */
+            check_equal(cflow_executor_try_post(&executor, owner_sched_run, &direct),
+                        CFLOW_ADMISSION_ACCEPTED);
+            check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)1u);
+            check_equal(atomic_load(&fast_wake.runs), (int)expected);
+            check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)1u);
+            check_equal(atomic_load(&fast_wake.runs), (int)(expected + 1u));
+            step = cflow_publisher_resume(&fast, &ctx, &value);
+            check_equal(step.kind, expected == 0u ? CFLOW_STEP_VALUE : CFLOW_STEP_VALUE_AND_DONE);
+            check_equal(value, expected);
+        }
+
+        check_equal(atomic_load(&direct.runs), 2);
+        check_equal(atomic_load(&slow_wake.runs), 0);
+        check_equal(atomic_load(&fast_wake.wrong_owner), 0);
+        check_equal(atomic_load(&direct.wrong_owner), 0);
+        check_equal(cflow_scheduler_pending(&scheduler), (size_t)1u);
+        cflow_waitable_cancel(&pending.waitable);
+        check_equal(cflow_scheduler_pending(&scheduler), (size_t)0u);
+
+        /* Reuse the cancelled wait, then destroy with an outstanding timer:
+         * the publisher itself must cancel before releasing its borrowed
+         * callback reference. No future wait or wake may survive destruction. */
+        pending = cflow_publisher_resume(&slow, &ctx, &value);
+        check_equal(pending.kind, CFLOW_STEP_WAIT);
+        check_true(cflow_waitable_arm(
+            &pending.waitable, (cflow_waker){owner_sched_run, &slow_wake}));
+        check_equal(cflow_scheduler_pending(&scheduler), (size_t)1u);
+        cflow_publisher_destroy(&slow);
+        cflow_publisher_destroy(&fast);
+        check_true(cflow_scheduler_wait_idle(&scheduler));
+        cflow_deadline next = {0};
+        check_false(cflow_scheduler_owner_next_deadline(&scheduler, &next));
+        check_equal(cflow_scheduler_run_until_idle(&scheduler, 1u), (size_t)0u);
+        check_equal(atomic_load(&slow_wake.runs), 0);
+        cflow_scheduler_destroy(&scheduler);
         cflow_executor_destroy(&executor);
     }
 
