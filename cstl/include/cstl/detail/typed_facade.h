@@ -28,7 +28,7 @@ CMETA_INLINE cmeta_status cmeta_stl_cmeta_status(stl_status status) {
 
 #define SALTS_META_VEC_COLLECTION_DATA_WITH_DATA(name,type,data_expr) \
  CMETA_INLINE const cmeta_data_desc *name##_collection_element(const void *object){(void)object;return (data_expr);} \
- CMETA_INLINE cmeta_status name##_collection_read(const void *object,cmeta_data_collection_view *out){const name *self=(const name*)object;const cmeta_data_desc *element;if(self==NULL||out==NULL)return CMETA_INVALID_ARGUMENT;element=(data_expr);if(element==NULL)return CMETA_TRAIT_MISSING;out->data=name##_data_const(self);out->count=name##_size(self);out->stride=sizeof(type);out->element=element;return CMETA_OK;} \
+ CMETA_INLINE cmeta_status name##_collection_read(const void *object,cmeta_data_collection_view *out){const name *self=(const name*)object;const cmeta_data_desc *element;if(self==NULL||out==NULL)return CMETA_INVALID_ARGUMENT;element=(data_expr);if(element==NULL)return CMETA_TRAIT_MISSING;out->data=name##_data_const(self);out->count=name##_size(self);out->stride=self->raw.initialized?self->raw.elem_stride:sizeof(type);out->element=element;return CMETA_OK;} \
  CMETA_INLINE size_t name##_borrow_size(const void *object){const name *self=(const name*)object;return self!=NULL?name##_size(self):0u;} \
  CMETA_INLINE cmeta_gen_status name##_borrow_next(const void *object,cmeta_range_cursor *cursor,const void **out_element){const name *self=(const name*)object;size_t count;if(self==NULL||cursor==NULL||out_element==NULL)return CMETA_GEN_ERROR;*out_element=NULL;count=name##_size(self);if(cursor->index>=count)return CMETA_GEN_DONE;*out_element=name##_at_const(self,cursor->index);if(*out_element==NULL)return CMETA_GEN_ERROR;++cursor->index;return cursor->index==count?CMETA_GEN_VALUE_AND_DONE:CMETA_GEN_VALUE;} \
  CMETA_LOCAL const cmeta_data_collection_borrow_ops name##_borrow_ops={sizeof(cmeta_data_collection_borrow_ops),CMETA_DATA_COLLECTION_BORROW_OPS_ABI_VERSION,name##_borrow_size,name##_borrow_next,name##_cmeta_generation}; \
@@ -158,7 +158,7 @@ CMETA_INLINE cmeta_status cmeta_stl_cmeta_status(stl_status status) {
 
 
 #define SALTS_META_MAP_ACCEPT(name,key_type,value_type) \
- CMETA_INLINE cmeta_status name##_map_accept(cmeta_collector *collector,const cmeta_data_desc *key_data,const void *key,const cmeta_data_desc *value_data,const void *value){name##_entry entry;if(collector==NULL||key_data==NULL||value_data==NULL||key==NULL||value==NULL)return CMETA_INVALID_ARGUMENT;entry.key=*(const key_type*)key;entry.value=*(const value_type*)value;return cmeta_collector_accept(collector,&name##_entry_cmeta_type,&entry);}
+ CMETA_INLINE cmeta_status name##_map_accept(cmeta_collector *collector,const cmeta_data_desc *key_data,const void *key,const cmeta_data_desc *value_data,const void *value){name##_entry entry;if(collector==NULL||key_data==NULL||value_data==NULL||key==NULL||value==NULL)return CMETA_INVALID_ARGUMENT;memcpy(&entry.key,key,sizeof(key_type));memcpy(&entry.value,value,sizeof(value_type));return cmeta_collector_accept(collector,&name##_entry_cmeta_type,&entry);}
 
 #define SALTS_META_ADAPTER_SEQUENCE_DATA_WITH_DATA(name,type,data_expr,prefix,semantic_kind) \
  CMETA_INLINE const cmeta_data_desc *name##_collection_element(const void *object){(void)object;return (data_expr);} \
@@ -175,7 +175,7 @@ CMETA_INLINE cmeta_status cmeta_stl_cmeta_status(stl_status status) {
 
 #define SALTS_META_C1_COLLECTOR_WITH_TYPE(name,type,type_desc,accept_method) \
  CMETA_INLINE cmeta_status name##_collector_begin_cb(void *context,const cmeta_type_desc *input,size_t limit){name *output=(name*)context;if(output==NULL)return CMETA_INVALID_ARGUMENT;if(!cmeta_type_equal(input,(type_desc)))return CMETA_TYPE_MISMATCH;name##_destroy(output);return cmeta_stl_cmeta_status((stl_status)name##_init(output,limit));} \
- CMETA_INLINE cmeta_status name##_collector_accept_cb(void *context,const void *value){return cmeta_stl_cmeta_status((stl_status)name##_##accept_method((name*)context,*(const type*)value));} \
+ CMETA_INLINE cmeta_status name##_collector_accept_cb(void *context,const void *value){type item;if(value==NULL)return CMETA_INVALID_ARGUMENT;memcpy(&item,value,sizeof(type));return cmeta_stl_cmeta_status((stl_status)name##_##accept_method((name*)context,item));} \
  CMETA_INLINE cmeta_status name##_collector_finish_cb(void *context){(void)context;return CMETA_OK;} \
  CMETA_INLINE void name##_collector_abort_cb(void *context){name *output=(name*)context;if(output){name##_destroy(output);memset(output,0,sizeof(*output));}} \
  CMETA_LOCAL const cmeta_collector_ops name##_collector_ops={name##_collector_begin_cb,name##_collector_accept_cb,name##_collector_finish_cb,name##_collector_abort_cb}; \
@@ -287,7 +287,7 @@ CMETA_INLINE cmeta_status cmeta_stl_cmeta_status(stl_status status) {
  M(GET_CONST,get_const,get_const,_,C) M(CONTAINS,contains,contains,_,C) \
  M(REMOVE_STATUS_BOOL,remove,remove,_,C) M(SIZE,size,size,_,C) \
  M(CAPACITY,capacity,capacity,_,C) M(EMPTY,empty,empty,_,C) \
- M(KEY_AT,key_at,key_at,_,C) M(KEY_AT_CONST,key_at_const,key_at_const,_,C) \
+ M(KEY_AT_CONST,key_at,key_at,_,C) M(KEY_AT_CONST,key_at_const,key_at_const,_,C) \
  M(VALUE_AT,value_at,value_at,_,C) M(VALUE_AT_CONST,value_at_const,value_at_const,_,C)
 
 #define SALTS_META_MAP_METHODS(M,C) \
@@ -315,7 +315,7 @@ CMETA_INLINE cmeta_status cmeta_stl_cmeta_status(stl_status status) {
  M(GET_CONST,get_const,get_const,_,C) M(CONTAINS,contains,contains,_,C) \
  M(REMOVE_STATUS_BOOL,remove,remove,_,C) M(SIZE,size,size,_,C) \
  M(CAPACITY,capacity,capacity,_,C) M(EMPTY,empty,empty,_,C) \
- M(KEY_AT,key_at,key_at,_,C) M(KEY_AT_CONST,key_at_const,key_at_const,_,C) \
+ M(KEY_AT_CONST,key_at,key_at,_,C) M(KEY_AT_CONST,key_at_const,key_at_const,_,C) \
  M(VALUE_AT,value_at,value_at,_,C) M(VALUE_AT_CONST,value_at_const,value_at_const,_,C)
 #define SALTS_META_BTREE_METHODS(M,C) SALTS_META_TREE_METHODS(M,C)
 #define SALTS_META_BPLUS_TREE_METHODS(M,C) SALTS_META_TREE_METHODS(M,C)

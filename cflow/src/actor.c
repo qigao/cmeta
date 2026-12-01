@@ -2,11 +2,15 @@
 
 #include <cflow/lower.h>
 
+#include "executor_internal.h"
 #include "machine_instance_internal.h"
+#include "scheduler_internal.h"
 #include "statechart_instance_internal.h"
+#include "subscription_internal.h"
 
 #include <threads/threads.h>
 
+#include <assert.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -39,6 +43,7 @@ struct cflow_actor_impl {
     bool terminal_settled;
     bool stale;
     bool starting;
+    bool owner_only;
     /* Only detached progress wakes need a lifetime reservation. Ordinary
      * commits stay under gate and require no second lock/unlock pair. */
     size_t pending_wakes;
@@ -117,7 +122,11 @@ static void actor_statechart_cancel(cflow_actor_impl *impl) {
 
 static void actor_statechart_destroy(cflow_actor_impl *impl) {
     /* Run detachment and the callback restriction make WOULD_BLOCK invalid. */
-    (void)cflow_statechart_instance_destroy(&impl->statechart);
+    if (cflow_statechart_instance_destroy(&impl->statechart) !=
+        CFLOW_STATECHART_INSTANCE_OK) {
+        assert(!"Statechart Actor destroy requires a non-callback owner caller");
+        abort();
+    }
 }
 
 static const cflow_actor_runtime_ops actor_statechart_instance_ops = {
@@ -307,20 +316,41 @@ static cflow_actor_status actor_state_status(cflow_actor_state state) {
     return CFLOW_ACTOR_OK;
 }
 
-static bool actor_scheduler_is_valid(cflow_scheduler *scheduler) {
-    return scheduler != NULL && cflow_scheduler_valid(scheduler) &&
-        (cflow_scheduler_capabilities(scheduler) &
-         CMETA_SCHED_CAP_CONCURRENT) != 0u;
+static cflow_executor *actor_runtime_executor(const cflow_actor_impl *impl) {
+    if (impl == NULL) return NULL;
+    return impl->runtime_kind == CFLOW_ACTOR_RUNTIME_MACHINE
+        ? cflow_machine_instance_executor_internal(&impl->machine)
+        : cflow_statechart_instance_executor_internal(&impl->statechart);
+}
+
+static bool actor_scheduler_is_valid(
+    cflow_scheduler *scheduler, const cflow_executor *executor,
+    bool *out_owner_only) {
+    if (out_owner_only != NULL) *out_owner_only = false;
+    if (scheduler == NULL || !cflow_scheduler_valid(scheduler)) return false;
+    if ((cflow_scheduler_capabilities(scheduler) &
+         CMETA_SCHED_CAP_CONCURRENT) != 0u)
+        return true;
+    if (!cflow_scheduler_owner_is_thread_internal(scheduler)) return false;
+    if (executor != NULL && cflow_executor_valid(executor) &&
+        (!cflow_executor_has(executor, CMETA_EXEC_CAP_MANUAL) ||
+         (cflow_executor_has(executor, CMETA_EXEC_CAP_OWNER_AFFINE) &&
+          !cflow_executor_owner_is_thread_internal(executor))))
+        return false;
+    if (out_owner_only != NULL) *out_owner_only = true;
+    return true;
 }
 
 static cflow_actor_impl *actor_shell_create(
-    cflow_scheduler *scheduler, cflow_subscriber_callbacks callbacks) {
+    cflow_scheduler *scheduler, bool owner_only,
+    cflow_subscriber_callbacks callbacks) {
     cflow_actor_impl *impl =
         (cflow_actor_impl *)calloc(1u, sizeof(*impl));
     if (impl == NULL) return NULL;
     atomic_init(&impl->refs, 1u);
     impl->graph.root = CMETA_INVALID_ID;
     impl->scheduler = scheduler;
+    impl->owner_only = owner_only;
     impl->callbacks = callbacks;
     impl->state = CFLOW_ACTOR_STATE_START;
     sync_mutex_init(&impl->gate);
@@ -351,14 +381,16 @@ cflow_actor_init_result cflow_actor_init(
     cflow_actor_init_result result = {
         CFLOW_ACTOR_INVALID_ARGUMENT, CFLOW_MACHINE_INSTANCE_OK};
     cflow_actor_impl *impl;
+    bool owner_only = false;
     if (actor == NULL || config == NULL || actor->impl != NULL)
         return result;
-    if (!actor_scheduler_is_valid(config->scheduler)) {
+    if (!actor_scheduler_is_valid(
+            config->scheduler, config->machine.executor, &owner_only)) {
         result.status = CFLOW_ACTOR_INVALID_SCHEDULER;
         return result;
     }
 
-    impl = actor_shell_create(config->scheduler, config->callbacks);
+    impl = actor_shell_create(config->scheduler, owner_only, config->callbacks);
     if (impl == NULL) {
         result.status = CFLOW_ACTOR_ALLOCATION_FAILED;
         return result;
@@ -391,14 +423,16 @@ cflow_statechart_actor_init_result cflow_statechart_actor_init(
         CFLOW_ACTOR_INVALID_ARGUMENT, CFLOW_STATECHART_INSTANCE_OK};
     cflow_actor_impl *impl;
     const cmeta_type_desc *state_type;
+    bool owner_only = false;
 
     if (actor == NULL || config == NULL || actor->impl != NULL)
         return result;
-    if (!actor_scheduler_is_valid(config->scheduler)) {
+    if (!actor_scheduler_is_valid(
+            config->scheduler, config->statechart.executor, &owner_only)) {
         result.status = CFLOW_ACTOR_INVALID_SCHEDULER;
         return result;
     }
-    impl = actor_shell_create(config->scheduler, config->callbacks);
+    impl = actor_shell_create(config->scheduler, owner_only, config->callbacks);
     if (impl == NULL) {
         result.status = CFLOW_ACTOR_ALLOCATION_FAILED;
         return result;
@@ -433,6 +467,9 @@ cflow_actor_status cflow_actor_start(cflow_actor *actor) {
     bool opened = false;
 
     if (impl == NULL) return CFLOW_ACTOR_INVALID_ARGUMENT;
+    if (impl->owner_only &&
+        !cflow_scheduler_owner_is_thread_internal(impl->scheduler))
+        return CFLOW_ACTOR_INVALID_SCHEDULER;
     sync_mutex_lock(&impl->gate);
     status = actor_state_status(impl->state);
     if (status == CFLOW_ACTOR_OK) {
@@ -488,6 +525,9 @@ cflow_actor_status cflow_actor_request_stop(cflow_actor *actor) {
     bool close_runtime = false;
     cflow_actor_status result;
     if (impl == NULL) return CFLOW_ACTOR_INVALID_ARGUMENT;
+    if (impl->owner_only &&
+        !cflow_scheduler_owner_is_thread_internal(impl->scheduler))
+        return CFLOW_ACTOR_INVALID_SCHEDULER;
 
     sync_mutex_lock(&impl->gate);
     switch (impl->state) {
@@ -524,16 +564,68 @@ cflow_actor_status cflow_actor_request_stop(cflow_actor *actor) {
 cflow_actor_state cflow_actor_wait(cflow_actor *actor) {
     cflow_actor_impl *impl = actor != NULL
         ? (cflow_actor_impl *)actor->impl : NULL;
+    cflow_executor *runtime_executor;
+    cflow_executor *scheduler_executor;
+    bool owner_executor;
+    bool owner_scheduler;
     cflow_actor_state state;
     if (impl == NULL) return CFLOW_ACTOR_STATE_FAILED;
-    sync_mutex_lock(&impl->gate);
-    while ((impl->state != CFLOW_ACTOR_STATE_STOPPED &&
-            impl->state != CFLOW_ACTOR_STATE_FAILED) ||
-           !impl->terminal_settled)
-        sync_cond_wait(&impl->changed, &impl->gate);
-    state = impl->state;
-    sync_mutex_unlock(&impl->gate);
-    return state;
+
+    runtime_executor = actor_runtime_executor(impl);
+    scheduler_executor = cflow_scheduler_owner_executor_internal(impl->scheduler);
+    owner_executor = runtime_executor != NULL &&
+        cflow_executor_owner_is_thread_internal(runtime_executor);
+    owner_scheduler = cflow_scheduler_owner_is_thread_internal(impl->scheduler);
+    if ((runtime_executor != NULL &&
+         cflow_executor_is_current_internal(runtime_executor)) ||
+        (scheduler_executor != NULL &&
+         cflow_executor_is_current_internal(scheduler_executor)) ||
+        cflow_subscription_active_on_current_thread(&impl->run)) {
+        assert(!"cflow_actor_wait requires a non-callback caller");
+        abort();
+    }
+
+    for (;;) {
+        bool settled;
+        bool progressed = false;
+
+        sync_mutex_lock(&impl->gate);
+        settled = (impl->state == CFLOW_ACTOR_STATE_STOPPED ||
+                   impl->state == CFLOW_ACTOR_STATE_FAILED) &&
+                  impl->terminal_settled;
+        state = impl->state;
+        if (settled) {
+            sync_mutex_unlock(&impl->gate);
+            return state;
+        }
+        if (!owner_executor && !owner_scheduler) {
+            sync_cond_wait(&impl->changed, &impl->gate);
+            sync_mutex_unlock(&impl->gate);
+            continue;
+        }
+        sync_mutex_unlock(&impl->gate);
+
+        if (owner_scheduler && cflow_scheduler_run_one(impl->scheduler))
+            progressed = true;
+        else if (owner_executor && cflow_executor_run_one(runtime_executor))
+            progressed = true;
+        if (progressed)
+            continue;
+
+        sync_mutex_lock(&impl->gate);
+        settled = (impl->state == CFLOW_ACTOR_STATE_STOPPED ||
+                   impl->state == CFLOW_ACTOR_STATE_FAILED) &&
+                  impl->terminal_settled;
+        if (!settled &&
+            (!owner_scheduler || scheduler_executor == NULL ||
+             cflow_executor_pending(scheduler_executor) == 0u) &&
+            (!owner_executor ||
+             cflow_executor_pending(runtime_executor) == 0u)) {
+            (void)sync_cond_timedwait(
+                &impl->changed, &impl->gate, UINT64_C(1000000));
+        }
+        sync_mutex_unlock(&impl->gate);
+    }
 }
 
 cflow_actor_state cflow_actor_current_state(const cflow_actor *actor) {
@@ -656,7 +748,9 @@ cflow_actor_send_status cflow_actor_ref_try_send(
     if (impl->stale) {
         ++impl->rejected_stale;
         result = CFLOW_ACTOR_SEND_STALE;
-    } else if (event == NULL || event->id == 0u ||
+    } else if ((impl->owner_only &&
+                !cflow_scheduler_owner_is_thread_internal(impl->scheduler)) ||
+               event == NULL || event->id == 0u ||
                event->payload_type == NULL || event->payload == NULL) {
         result = CFLOW_ACTOR_SEND_INVALID_ARGUMENT;
     } else if (impl->state == CFLOW_ACTOR_STATE_START || impl->starting) {
@@ -719,8 +813,24 @@ cflow_actor_send_status cflow_actor_ref_try_send(
 
 void cflow_actor_destroy(cflow_actor *actor) {
     cflow_actor_impl *impl;
+    cflow_executor *runtime_executor;
+    cflow_executor *scheduler_executor;
     if (actor == NULL || actor->impl == NULL) return;
     impl = (cflow_actor_impl *)actor->impl;
+    runtime_executor = actor_runtime_executor(impl);
+    scheduler_executor = cflow_scheduler_owner_executor_internal(impl->scheduler);
+    if ((impl->owner_only &&
+         !cflow_scheduler_owner_is_thread_internal(impl->scheduler)) ||
+        (runtime_executor != NULL &&
+         ((cflow_executor_has(runtime_executor, CMETA_EXEC_CAP_OWNER_AFFINE) &&
+           !cflow_executor_owner_is_thread_internal(runtime_executor)) ||
+          cflow_executor_is_current_internal(runtime_executor))) ||
+        (scheduler_executor != NULL &&
+         cflow_executor_is_current_internal(scheduler_executor)) ||
+        cflow_subscription_active_on_current_thread(&impl->run)) {
+        assert(!"Actor destroy requires a non-callback owner caller");
+        abort();
+    }
 
     sync_mutex_lock(&impl->gate);
     impl->stale = true;

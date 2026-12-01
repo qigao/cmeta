@@ -1809,6 +1809,43 @@ suite("CFlow worker Actor cross-thread terminal synchronization") {
     }
 }
 
+typedef struct actor_delayed_timer_send {
+    cflow_actor_ref *ref;
+    int payload;
+    atomic_int send_status;
+} actor_delayed_timer_send;
+
+static void actor_delayed_timer_fire(void *user) {
+    actor_delayed_timer_send *ctx = (actor_delayed_timer_send *)user;
+    const cflow_event_view event = {
+        100u, &cmeta_type_int, &ctx->payload};
+    atomic_store(&ctx->send_status,
+                 (int)cflow_actor_ref_try_send(ctx->ref, &event));
+}
+
+typedef struct actor_foreign_delayed_probe {
+    cflow_actor *actor;
+    const cflow_actor_ref *ref;
+    atomic_int start_status;
+    atomic_int send_status;
+    atomic_int stop_status;
+} actor_foreign_delayed_probe;
+
+static void actor_foreign_delayed_try_start(void *user) {
+    actor_foreign_delayed_probe *p = (actor_foreign_delayed_probe *)user;
+    atomic_store(&p->start_status, (int)cflow_actor_start(p->actor));
+}
+
+static void actor_foreign_delayed_try_send_stop(void *user) {
+    actor_foreign_delayed_probe *p = (actor_foreign_delayed_probe *)user;
+    const int payload = 7;
+    const cflow_event_view event = {100u, &cmeta_type_int, &payload};
+    atomic_store(&p->send_status,
+                 (int)cflow_actor_ref_try_send(p->ref, &event));
+    atomic_store(&p->stop_status,
+                 (int)cflow_actor_request_stop(p->actor));
+}
+
 suite("CFlow owner Actor teardown") {
     static actor_edge_fixture fixture;
     static cflow_actor_ref ref;
@@ -1882,6 +1919,252 @@ suite("CFlow owner Actor teardown") {
         check_equal(cflow_scheduler_pending(&fixture.scheduler), (size_t)0u);
         check_equal(cflow_actor_ref_try_send(&ref, &event),
                     CFLOW_ACTOR_SEND_STALE);
+    }
+
+    it("cooperatively settles cflow_actor_wait on a full owner Actor without prior manual stepping") {
+        const int payload = 23;
+        const cflow_event_view event = {100u, &cmeta_type_int, &payload};
+
+        atomic_store(&fixture.probe.stop_on_value, true);
+        check_equal(cflow_actor_start(&fixture.actor), CFLOW_ACTOR_OK);
+        check_equal(cflow_actor_ref_try_send(&ref, &event),
+                    CFLOW_ACTOR_SEND_ACCEPTED);
+        check_equal(cflow_actor_wait(&fixture.actor), CFLOW_ACTOR_STATE_STOPPED);
+        check_equal(atomic_load(&fixture.probe.stop_status),
+                    (int)CFLOW_ACTOR_OK);
+        check_equal(atomic_load(&fixture.probe.action_calls), 1);
+        check_equal(atomic_load(&fixture.probe.values), 1);
+        check_equal(fixture.probe.observations[0], payload);
+        check_equal(atomic_load(&fixture.probe.dones), 1);
+        check_equal(cflow_executor_pending(&fixture.executor), (size_t)0u);
+        check_equal(cflow_scheduler_pending(&fixture.scheduler), (size_t)0u);
+    }
+
+    it("cooperatively settles cflow_actor_wait on an owner-executor Actor with a worker Scheduler") {
+        actor_edge_fixture hybrid;
+        cflow_actor_ref hybrid_ref = {0};
+        const int payload = 29;
+        const cflow_event_view event = {100u, &cmeta_type_int, &payload};
+
+        check_true(actor_edge_fixture_init_owner(&hybrid, 2u));
+        atomic_store(&hybrid.probe.stop_on_value, true);
+        check_true(cflow_actor_ref_acquire(&hybrid.actor, &hybrid_ref));
+        check_equal(cflow_actor_start(&hybrid.actor), CFLOW_ACTOR_OK);
+        check_equal(cflow_actor_ref_try_send(&hybrid_ref, &event),
+                    CFLOW_ACTOR_SEND_ACCEPTED);
+        check_equal(cflow_actor_wait(&hybrid.actor), CFLOW_ACTOR_STATE_STOPPED);
+        check_equal(atomic_load(&hybrid.probe.stop_status),
+                    (int)CFLOW_ACTOR_OK);
+        check_equal(atomic_load(&hybrid.probe.action_calls), 1);
+        check_equal(atomic_load(&hybrid.probe.values), 1);
+        check_equal(hybrid.probe.observations[0], payload);
+        check_equal(atomic_load(&hybrid.probe.dones), 1);
+        check_equal(cflow_executor_pending(&hybrid.executor), (size_t)0u);
+
+        cflow_actor_ref_release(&hybrid_ref);
+        actor_edge_fixture_destroy(&hybrid);
+    }
+
+    it("settles wait and destroy on a shared owner lane without draining sibling Actor work") {
+        actor_edge_probe second_probe = {0};
+        cflow_machine_guard_binding second_guards[ACTOR_EDGE_EVENT_TYPES];
+        actor_edge_action_context second_contexts[ACTOR_EDGE_EVENT_TYPES];
+        cflow_machine_action_binding second_actions[ACTOR_EDGE_EVENT_TYPES];
+        cflow_actor second_actor = {0};
+        cflow_actor_ref second_ref = {0};
+        cflow_actor_config second_config = {0};
+        int second_initial = 0;
+        const int first_payload = 41;
+        const int second_payload = 99;
+        const cflow_event_view first_event = {
+            100u, &cmeta_type_int, &first_payload};
+        const cflow_event_view second_event = {
+            100u, &cmeta_type_int, &second_payload};
+        size_t index;
+
+        for (index = 0u; index < ACTOR_EDGE_EVENT_TYPES; ++index) {
+            const cflow_event_id event_id = (cflow_event_id)(100u + index);
+            second_guards[index] = (cflow_machine_guard_binding){
+                (cflow_machine_guard_id)(200u + index),
+                actor_edge_guard,
+                &second_probe};
+            second_contexts[index] = (actor_edge_action_context){
+                &second_probe, event_id};
+            second_actions[index] = (cflow_machine_action_binding){
+                (cflow_machine_action_id)(300u + index),
+                actor_edge_action,
+                &second_contexts[index]};
+        }
+        second_probe.actor = &second_actor;
+        atomic_init(&second_probe.self_send_status,
+                    (int)CFLOW_ACTOR_SEND_INVALID_ARGUMENT);
+        atomic_init(&second_probe.stop_status, (int)CFLOW_ACTOR_FAILED);
+        second_config.machine = (cflow_machine_instance_config){
+            &fixture.machine,
+            &second_initial,
+            &cmeta_type_int,
+            second_guards,
+            ACTOR_EDGE_EVENT_TYPES,
+            second_actions,
+            ACTOR_EDGE_EVENT_TYPES,
+            2u,
+            &fixture.executor};
+        second_config.scheduler = &fixture.scheduler;
+        second_config.callbacks = (cflow_subscriber_callbacks){
+            actor_edge_on_value,
+            actor_edge_on_error,
+            actor_edge_on_done,
+            &second_probe};
+
+        check_equal(cflow_actor_init(&second_actor, &second_config).status,
+                    CFLOW_ACTOR_OK);
+        check_true(cflow_actor_ref_acquire(&second_actor, &second_ref));
+        check_equal(cflow_actor_start(&fixture.actor), CFLOW_ACTOR_OK);
+        check_equal(cflow_actor_start(&second_actor), CFLOW_ACTOR_OK);
+        (void)cflow_scheduler_run_until_idle(&fixture.scheduler, 0u);
+
+        check_equal(cflow_actor_ref_try_send(&ref, &first_event),
+                    CFLOW_ACTOR_SEND_ACCEPTED);
+        (void)cflow_scheduler_run_until_idle(&fixture.scheduler, 0u);
+        check_equal(atomic_load(&fixture.probe.values), 1);
+
+        /* Queue first Actor's terminal wake ahead of sibling Actor's event wake. */
+        check_equal(cflow_actor_request_stop(&fixture.actor), CFLOW_ACTOR_OK);
+        check_equal(cflow_actor_ref_try_send(&second_ref, &second_event),
+                    CFLOW_ACTOR_SEND_ACCEPTED);
+        check_equal(cflow_executor_pending(&fixture.executor), (size_t)2u);
+
+        check_equal(cflow_actor_wait(&fixture.actor), CFLOW_ACTOR_STATE_STOPPED);
+        check_equal(atomic_load(&fixture.probe.dones), 1);
+        check_equal(cflow_executor_pending(&fixture.executor), (size_t)1u);
+        check_equal(atomic_load(&second_probe.action_calls), 0);
+        check_equal(atomic_load(&second_probe.values), 0);
+
+        cflow_actor_destroy(&fixture.actor);
+        check_null(fixture.actor.impl);
+        check_equal(cflow_executor_pending(&fixture.executor), (size_t)1u);
+        check_equal(atomic_load(&second_probe.action_calls), 0);
+        check_equal(atomic_load(&second_probe.values), 0);
+
+        (void)cflow_scheduler_run_until_idle(&fixture.scheduler, 0u);
+        check_equal(atomic_load(&second_probe.action_calls), 1);
+        check_equal(atomic_load(&second_probe.values), 1);
+        check_equal(second_probe.observations[0], second_payload);
+
+        check_equal(cflow_actor_request_stop(&second_actor), CFLOW_ACTOR_OK);
+        check_equal(cflow_actor_wait(&second_actor), CFLOW_ACTOR_STATE_STOPPED);
+        check_equal(atomic_load(&second_probe.dones), 1);
+        cflow_actor_ref_release(&second_ref);
+        cflow_actor_destroy(&second_actor);
+    }
+
+    it("drives a single-thread shard Machine Actor bound to owner_delayed_scheduler") {
+        cflow_executor delayed_executor = {0};
+        cflow_executor incompatible_serial = {0};
+        cflow_scheduler delayed_scheduler = {0};
+        actor_edge_probe delayed_probe = {0};
+        cflow_machine_guard_binding guards[ACTOR_EDGE_EVENT_TYPES];
+        actor_edge_action_context contexts[ACTOR_EDGE_EVENT_TYPES];
+        cflow_machine_action_binding actions[ACTOR_EDGE_EVENT_TYPES];
+        cflow_actor delayed_actor = {0};
+        cflow_actor_ref delayed_ref = {0};
+        cflow_actor_config config = {0};
+        actor_foreign_delayed_probe foreign_probe = {0};
+        actor_delayed_timer_send timer_send = {0};
+        sync_thread_t foreign = {0};
+        int initial_state = 0;
+        size_t index;
+
+        for (index = 0u; index < ACTOR_EDGE_EVENT_TYPES; ++index) {
+            const cflow_event_id event_id = (cflow_event_id)(100u + index);
+            guards[index] = (cflow_machine_guard_binding){
+                (cflow_machine_guard_id)(200u + index),
+                actor_edge_guard,
+                &delayed_probe};
+            contexts[index] = (actor_edge_action_context){
+                &delayed_probe, event_id};
+            actions[index] = (cflow_machine_action_binding){
+                (cflow_machine_action_id)(300u + index),
+                actor_edge_action,
+                &contexts[index]};
+        }
+        delayed_probe.actor = &delayed_actor;
+        atomic_init(&delayed_probe.self_send_status,
+                    (int)CFLOW_ACTOR_SEND_INVALID_ARGUMENT);
+        atomic_init(&delayed_probe.stop_status, (int)CFLOW_ACTOR_FAILED);
+        atomic_store(&delayed_probe.stop_on_value, true);
+
+        check_true(cflow_executor_owner_init_with_capacity(
+            &delayed_executor, 16u, NULL, NULL));
+        check_true(cflow_scheduler_owner_bind_delayed(
+            &delayed_scheduler, &delayed_executor, 8u, 4u));
+        check_true(cflow_executor_serial_init(&incompatible_serial));
+
+        config.machine = (cflow_machine_instance_config){
+            &fixture.machine,
+            &initial_state,
+            &cmeta_type_int,
+            guards,
+            ACTOR_EDGE_EVENT_TYPES,
+            actions,
+            ACTOR_EDGE_EVENT_TYPES,
+            2u,
+            &incompatible_serial};
+        config.scheduler = &delayed_scheduler;
+        config.callbacks = (cflow_subscriber_callbacks){
+            actor_edge_on_value,
+            actor_edge_on_error,
+            actor_edge_on_done,
+            &delayed_probe};
+        check_equal(cflow_actor_init(&delayed_actor, &config).status,
+                    CFLOW_ACTOR_INVALID_SCHEDULER);
+        cflow_executor_destroy(&incompatible_serial);
+
+        config.machine.executor = &delayed_executor;
+        check_equal(cflow_actor_init(&delayed_actor, &config).status,
+                    CFLOW_ACTOR_OK);
+        check_true(cflow_actor_ref_acquire(&delayed_actor, &delayed_ref));
+
+        foreign_probe.actor = &delayed_actor;
+        foreign_probe.ref = &delayed_ref;
+        check_equal(sync_thread_create(
+                        &foreign, actor_foreign_delayed_try_start,
+                        &foreign_probe),
+                    0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&foreign_probe.start_status),
+                    (int)CFLOW_ACTOR_INVALID_SCHEDULER);
+
+        check_equal(cflow_actor_start(&delayed_actor), CFLOW_ACTOR_OK);
+        check_equal(sync_thread_create(
+                        &foreign, actor_foreign_delayed_try_send_stop,
+                        &foreign_probe),
+                    0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&foreign_probe.send_status),
+                    (int)CFLOW_ACTOR_SEND_INVALID_ARGUMENT);
+        check_equal(atomic_load(&foreign_probe.stop_status),
+                    (int)CFLOW_ACTOR_INVALID_SCHEDULER);
+
+        timer_send.ref = &delayed_ref;
+        timer_send.payload = 77;
+        check_equal(cflow_scheduler_try_post_after(
+                        &delayed_scheduler, 2u, actor_delayed_timer_fire,
+                        &timer_send).status,
+                    CFLOW_ADMISSION_ACCEPTED);
+
+        check_equal(cflow_actor_wait(&delayed_actor), CFLOW_ACTOR_STATE_STOPPED);
+        check_equal(atomic_load(&timer_send.send_status),
+                    (int)CFLOW_ACTOR_SEND_ACCEPTED);
+        check_equal(atomic_load(&delayed_probe.action_calls), 1);
+        check_equal(atomic_load(&delayed_probe.values), 1);
+        check_equal(delayed_probe.observations[0], 77);
+        check_equal(atomic_load(&delayed_probe.dones), 1);
+
+        cflow_actor_ref_release(&delayed_ref);
+        cflow_actor_destroy(&delayed_actor);
+        cflow_scheduler_destroy(&delayed_scheduler);
+        cflow_executor_destroy(&delayed_executor);
     }
 }
 

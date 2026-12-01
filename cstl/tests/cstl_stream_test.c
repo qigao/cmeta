@@ -484,4 +484,16 @@ suite("CSTL CFlow Stream") {
         cstl_stream_destroy(&pipeline);
         StreamAgeMap_destroy(&ages);
     }
+
+    it("omits CMETA_RANGE_CONSTRUCTS_VALUES for trivial sequence ranges") {
+        StreamIntList input = {0};
+        cmeta_range range = {0};
+
+        check_equal(StreamIntList_init(&input, 2u), STL_OK);
+        check_equal(StreamIntList_push_back(&input, 7), STL_OK);
+        check_true(cmeta_container_range_view(
+            &input, CMETA_CONTAINER_VIEW_DEFAULT, &range));
+        check_equal(range.flags & CMETA_RANGE_CONSTRUCTS_VALUES, 0u);
+        StreamIntList_destroy(&input);
+    }
 }

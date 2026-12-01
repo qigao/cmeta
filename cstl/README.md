@@ -12,12 +12,8 @@ surface while preserving explicit ownership and native C execution underneath.
 
 **Tags:** C11 · containers · generic-programming · algorithms · vector · hashmap · btree · range · stream
 
-Link the installed CMake target and include the typed header (the aggregate
-header includes it as well):
-
-```cmake
-target_link_libraries(my_target PRIVATE CMeta::CSTL)
-```
+Import `cmeta_cstl` from the [installed Slate SDK](../README.md#install-and-consume-the-sdk),
+add it to the consumer target's `deps`, and include the typed header:
 
 ```c
 #include <cstl/typed.h>
@@ -302,7 +298,7 @@ Range value.
 
 ## CFlow bridge
 
-Link `CMeta::CSTLStream` for the optional modern container-operation facade.
+Link `cmeta_cstl_stream` for the optional modern container-operation facade.
 Its purpose is to make filtering, transformation, aggregation, and typed
 collection convenient for CSTL containers without introducing another
 container implementation. Familiar fluent names improve readability, but no
@@ -317,9 +313,9 @@ Graph stage and collection remains an explicit terminal. Capacity arguments are
 hard resource bounds: exceeding one fails the collection transaction instead of
 silently truncating the result.
 
-`CMeta::CSTLStream` is a compiled bridge target. Its `stream(...)` helpers
+`cmeta_cstl_stream` is a compiled bridge target. Its `stream(...)` helpers
 bind the container Range and explicitly inject CSTL's bounded HashSet and
-Vec state backends; the core `CMeta::CSTL` target still has no CFlow
+Vec state backends; the core `cmeta_cstl` target still has no CFlow
 dependency.
 
 Element predicates are already represented by CMeta callables. The callable
@@ -472,7 +468,7 @@ Runtime failures; `status` remains the exact CMeta Collector status, and
 with the Collector's abort status, while output-collector overflow reports
 `CMETA_CAPACITY_EXCEEDED` directly. `error` remains a borrowed diagnostic and
 must not be freed or retained beyond its documented source lifetime.
-The core `CMeta::CSTL` target does not depend on CFlow.
+The core `cmeta_cstl` target does not depend on CFlow.
 
 ### Worker-scheduler terminal
 

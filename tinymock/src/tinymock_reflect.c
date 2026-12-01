@@ -102,23 +102,34 @@ static cmeta_status tinymock_reflect_buffer(tinymock_reflect_walk *walk,
 
 static cmeta_status tinymock_reflect_enum(tinymock_reflect_walk *walk,
     const cmeta_data_desc *data, const void *actual, const void *expected) {
+  const bool has_enum_bits =
+      data->struct_size >=
+          offsetof(cmeta_data_desc, enum_bits_ops) + sizeof(data->enum_bits_ops) &&
+      data->enum_bits_ops != NULL;
+  const bool has_enum_legacy =
+      data->struct_size >=
+          offsetof(cmeta_data_desc, enum_ops) + sizeof(data->enum_ops) &&
+      data->enum_ops != NULL;
   cmeta_status status;
-  if (cmeta_data_enum_bits_ops_of(data) != NULL) {
+  if (has_enum_bits) {
     uint64_t left, right;
     status = cmeta_data_enum_read_bits(data, actual, &left);
     if (status != CMETA_OK) return status;
     status = cmeta_data_enum_read_bits(data, expected, &right);
     if (status != CMETA_OK) return status;
     walk->result->equal = left == right;
-  } else {
+    return CMETA_OK;
+  }
+  if (has_enum_legacy) {
     int64_t left, right;
     status = cmeta_data_enum_read(data, actual, &left);
     if (status != CMETA_OK) return status;
     status = cmeta_data_enum_read(data, expected, &right);
     if (status != CMETA_OK) return status;
     walk->result->equal = left == right;
+    return CMETA_OK;
   }
-  return CMETA_OK;
+  return CMETA_TRAIT_MISSING;
 }
 
 static cmeta_status tinymock_reflect_visit(tinymock_reflect_walk *walk,
@@ -127,17 +138,28 @@ static cmeta_status tinymock_reflect_visit(tinymock_reflect_walk *walk,
   if (depth > walk->limits.max_depth || walk->nodes == walk->limits.max_nodes)
     return CMETA_CAPACITY_EXCEEDED;
   ++walk->nodes;
-  if (data != NULL && data->struct_size >= offsetof(cmeta_data_desc, shape) + sizeof(data->shape) &&
-      data->kind == CMETA_DATA_STRUCT && data->shape != NULL) {
+  if (data == NULL ||
+      data->struct_size < offsetof(cmeta_data_desc, shape) + sizeof(data->shape) ||
+      (data->abi_version != CMETA_DATA_DESC_ABI_VERSION &&
+       data->abi_version != CMETA_DATA_DESC_REFLECTION_ABI_VERSION))
+    return CMETA_INVALID_ARGUMENT;
+  if (data->abi_version == CMETA_DATA_DESC_REFLECTION_ABI_VERSION &&
+      (data->kind != CMETA_DATA_STRUCT || data->shape == NULL ||
+       ((const cmeta_data_reflection_shape *)data->shape)->struct_size <
+           sizeof(cmeta_data_reflection_shape)))
+    return CMETA_INVALID_ARGUMENT;
+  if (data->kind == CMETA_DATA_STRUCT && data->shape != NULL) {
     const cmeta_data_struct_shape *shape = (const cmeta_data_struct_shape *)data->shape;
     if (shape->field_count > walk->limits.max_nodes - walk->nodes ||
-        (shape->layout && shape->layout->field_count > walk->limits.max_nodes))
+        (data->abi_version == CMETA_DATA_DESC_ABI_VERSION &&
+         shape->layout != NULL &&
+         shape->layout->field_count > TINYMOCK_REFLECT_DEFAULT_NODES &&
+         shape->layout->field_count > walk->limits.max_nodes))
       return CMETA_CAPACITY_EXCEEDED;
   }
-  if (!cmeta_data_desc_valid(data) || !cmeta_type_desc_valid(data->storage_type))
-    return CMETA_INVALID_ARGUMENT;
-  if ((uintptr_t)actual % data->storage_type->align != 0u ||
-      (uintptr_t)expected % data->storage_type->align != 0u)
+  if (!cmeta_data_desc_valid(data) || !cmeta_type_desc_valid(data->storage_type) ||
+      !tinymock_cmeta_pointer_aligned(actual, data->storage_type) ||
+      !tinymock_cmeta_pointer_aligned(expected, data->storage_type))
     return CMETA_INVALID_ARGUMENT;
   if (data->kind == CMETA_DATA_STRING || data->kind == CMETA_DATA_BYTES)
     return tinymock_reflect_buffer(walk, data, actual, expected);
@@ -201,9 +223,11 @@ cmeta_status tinymock_cmeta_history_arg_match_data(const tinymock_cmeta_history 
   const void *actual = tinymock_cmeta_history_arg(history, call_index, param_index, &type);
   const cmeta_param_desc *param = tinymock_cmeta_history_param(history, param_index);
   tinymock_reflect_clear(result);
-  if (!result || !actual || !param || !cmeta_data_desc_valid(data)) return CMETA_INVALID_ARGUMENT;
-  if (type->kind == CMETA_T_POINTER || !cmeta_type_equal(type, data->storage_type) ||
-      type->size != data->storage_type->size || type->align != data->storage_type->align)
+  if (!result || !expected || !actual || !param ||
+      !cmeta_data_desc_valid(data) || !cmeta_type_desc_valid(data->storage_type))
+    return CMETA_INVALID_ARGUMENT;
+  if (type->kind == CMETA_T_POINTER ||
+      !tinymock_cmeta_storage_type_compatible(type, data->storage_type))
     return CMETA_TYPE_MISMATCH;
   return tinymock_reflect_match(data, actual, expected, param->name, limits, result);
 }

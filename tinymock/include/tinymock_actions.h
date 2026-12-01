@@ -41,6 +41,15 @@ bool tinymock_cmeta_actions_set_output_name(
     const char *param_name,
     const void *value);
 
+static inline bool tinymock_cmeta_actions_set_output_bound_name(
+    tinymock_cmeta_actions *actions,
+    const char *param_name,
+    const void *value) {
+  return actions != NULL &&
+         tinymock_cmeta_actions_set_output_name(
+             actions, actions->function, param_name, value);
+}
+
 bool tinymock_cmeta_actions_clear_output(
     tinymock_cmeta_actions *actions,
     size_t param_index);

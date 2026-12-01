@@ -161,6 +161,7 @@ stl_status vec_from_array_bytes(vec_t *vec, const void *elements, size_t count,
     if (vec->initialized) return STL_INVALID_ARGUMENT;
     if ((count && !elements) || count > limit)
         return count > limit ? STL_CAPACITY_EXCEEDED : STL_INVALID_ARGUMENT;
+    if (count != 0u && elem_size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
     status = vec_init_bytes(&temporary, elem_size, elem_align, limit);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -179,10 +180,11 @@ stl_status vec_raw_from_array(vec_t *vec, const void *elements, size_t count,
     stl_status status;
     size_t index;
     uint64_t generation;
-    if (!vec) return STL_INVALID_ARGUMENT;
+    if (!vec || !type) return STL_INVALID_ARGUMENT;
     if (vec->initialized) return STL_INVALID_ARGUMENT;
     if ((count && !elements) || count > limit)
         return count > limit ? STL_CAPACITY_EXCEEDED : STL_INVALID_ARGUMENT;
+    if (count != 0u && type->size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
     status = vec_raw_init(&temporary, type, limit);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -221,10 +223,22 @@ stl_status vec_clear(vec_t *vec) {
 }
 
 stl_status vec_reserve(vec_t *vec, size_t min_capacity) {
-    bool changed;
-    stl_status status = vec_grow_to(vec, min_capacity, &changed, NULL);
-    if (status == STL_OK && changed) ++vec->generation;
-    return status;
+    vec_t zero_snapshot = {0};
+    bool materialized = false;
+    bool changed = false;
+    stl_status status;
+    if (!vec) return STL_INVALID_ARGUMENT;
+    if (!vec_valid(vec) && vec_is_typed_semantic_zero(vec) && min_capacity == 0u)
+        return STL_OK;
+    status = vec_materialize_for_mutation(vec, &zero_snapshot, &materialized);
+    if (status != STL_OK) return status;
+    status = vec_grow_to(vec, min_capacity, &changed, NULL);
+    if (status != STL_OK) {
+        vec_rollback_materialization(vec, &zero_snapshot, materialized);
+        return status;
+    }
+    if (changed) ++vec->generation;
+    return STL_OK;
 }
 
 static stl_status vec_resize_using(vec_t *vec, size_t new_size,
@@ -310,15 +324,33 @@ stl_status vec_pop(vec_t *vec, void *out_elem) {
 }
 
 stl_status vec_insert(vec_t *vec, size_t index, const void *elem) {
+    vec_t zero_snapshot = {0};
     void *prepared = NULL;
     size_t cursor;
+    bool materialized = false;
     stl_status status;
-    if (!vec_valid(vec) || !elem || index > vec->size) return STL_INVALID_ARGUMENT;
-    if (vec->size >= vec->element_limit) return STL_CAPACITY_EXCEEDED;
-    status = vec_prepare_copy(vec, elem, &prepared, NULL);
+    if (!elem) return STL_INVALID_ARGUMENT;
+    status = vec_materialize_for_mutation(vec, &zero_snapshot, &materialized);
     if (status != STL_OK) return status;
+    if (index > vec->size) {
+        vec_rollback_materialization(vec, &zero_snapshot, materialized);
+        return STL_INVALID_ARGUMENT;
+    }
+    if (vec->size >= vec->element_limit) {
+        vec_rollback_materialization(vec, &zero_snapshot, materialized);
+        return STL_CAPACITY_EXCEEDED;
+    }
+    status = vec_prepare_copy(vec, elem, &prepared, NULL);
+    if (status != STL_OK) {
+        vec_rollback_materialization(vec, &zero_snapshot, materialized);
+        return status;
+    }
     status = vec_grow_to(vec, vec->size + 1u, NULL, NULL);
-    if (status != STL_OK) { vec_discard_prepared(vec, prepared, NULL); return status; }
+    if (status != STL_OK) {
+        vec_discard_prepared(vec, prepared, NULL);
+        vec_rollback_materialization(vec, &zero_snapshot, materialized);
+        return status;
+    }
     if (!vec->element_type) {
         memmove(vec_slot(vec, index + 1u), vec_slot(vec, index),
                 (vec->size - index) * vec->elem_stride);

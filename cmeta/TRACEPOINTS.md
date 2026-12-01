@@ -53,7 +53,7 @@ int main(void) {
 }
 ```
 
-示例行为由 `cmeta_trace_test` 的正式 TinyTest 用例验证，另外覆盖失败和并发边界。独立示例需链接 `CMeta::CMeta` 与 `Salts::Platform`。Manifest 的零 fingerprint 表示未声明 fingerprint，不是新的算法或有效性检查。
+示例行为由 `cmeta_trace_test` 的正式 TinyTest 用例验证，另外覆盖失败和并发边界。独立示例需链接 `cmeta_cmeta` 与 `Salts::Platform`。Manifest 的零 fingerprint 表示未声明 fingerprint，不是新的算法或有效性检查。
 
 ## 控制入口
 
@@ -72,14 +72,14 @@ int main(void) {
 
 正式测试覆盖默认关闭、参数不求值/只求值一次、精确 payload metadata、immutable manifest 借用、未绑定 enable、NULL bind 保留原后端、替换/关闭、并发发布与一次性 fault、C++ opaque 消费以及错误签名编译拒绝。五平台 gate 和 portable TSan 使用这些正式测试；Release benchmark 比较 plain branch、static key、tracepoint 和 fault point，不设置机器相关阈值。Component/capability manifest 和 canonical fingerprint 已通过同版本组合验证，契约见 [COMPONENT_MANIFESTS.md](COMPONENT_MANIFESTS.md) 与 [FINGERPRINTS.md](FINGERPRINTS.md)。
 
-本地验证在 Visual Studio `VsDevCmd.bat -arch=x64 -host_arch=x64` 环境中使用版本化 user preset。设置该环境要求的 `PROJECT_ROOT`、`VCPKG_ROOT`、`VCPKG_WINDOWS_TRIPLET` 和 `VCPKG_WINDOWS_HOST_TRIPLET` 后，复验命令为：
+按照 [MSVC 构建说明](../README.md#build-and-test-with-slate) 配置 SDK 后运行：
 
 ```powershell
-cmake --preset win-dev-user -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF -DBUILD_EXAMPLES=OFF
-cmake --build --preset win-dev-user --target cmeta_trace_test cmeta_trace_cpp_test cmeta_fastpath_test cmeta_fastpath_cpp_test cmeta_manifest_test cmeta_header_cpp_test --parallel 4
-ctest --preset win-dev-user --output-on-failure -R "^(cmeta_trace_|cmeta_fastpath_(test|cpp_test|.*compile_fail)$|cmeta_manifest_test$|cmeta_header_cpp_test$)"
+slate test --preset tests-msvc --compiler msvc --filter cmeta_trace_
+slate test --preset tests-msvc --compiler msvc --filter cmeta_fastpath_
 ```
 
-Release 使用 `win-release-user`，configure 增加 `-DCMETA_BUILD_BENCHMARKS=ON`，build 增加 `cmeta_trace_benchmark`，并使用 `ctest --preset win-release-user -V -R '^cmeta_trace_benchmark$'` 查看 TinyTest benchmark。
+使用 `slate test --preset benchmarks-msvc --compiler msvc --filter cmeta_trace_benchmark`
+运行 Release benchmark。
 
 2026-10-06 本地结果（事实）：MSVC 19.44 + ASan 与 Clang 21.1 各 9/9 通过；额外 C11 aggregate header/core/capabilities ASan 回归 3/3 通过；Release/native 正式测试与 benchmark 通过。MSVC Release `/O2 /Ob2`，25 × 1,000,000 ops 的 plain disabled branch/static key/tracepoint/fault point 均值为 0.468/0.475/0.472/0.474 ns，enabled tracepoint 为 1.271 ns。推论：该负载下 disabled facade 与 baseline 成本接近；此结果不构成跨机器的零开销保证。

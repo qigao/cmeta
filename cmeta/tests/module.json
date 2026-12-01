@@ -1,0 +1,660 @@
+{
+  "forEach": [
+    {
+      "files": [
+        "cmeta_pp_iso_c11_test.c",
+        "cmeta_function_desc_contract_test.c",
+        "cmeta_field_type_contract_test.c",
+        "cmeta_field_type_contract_cpp_test.cpp",
+        "cmeta_safety_contract_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cmeta",
+            "cmeta_executable_link_options"
+          ]
+        },
+        "test": {},
+        "variants": [
+          {
+            "when": {
+              "driver": [
+                "clang",
+                "gcc",
+                "llvm-mingw"
+              ]
+            },
+            "private": {
+              "flags": [
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic"
+              ]
+            }
+          }
+        ],
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    }
+  ],
+  "targets": {
+    "cmeta_data_reflect_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_data_reflect_test.c",
+          "cmeta_data_reflect_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_data_reflect_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_data_reflect_cpp_test.cpp",
+          "cmeta_data_reflect_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_pattern_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_pattern_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_pattern_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_pattern_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "options": {
+            "cxxFlags": [
+              "-isystem",
+              "${envPath:SALTS_BASE_ROOT}/include",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_ace_sync_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_ace_sync_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_ace_sync_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_ace_sync_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60
+      },
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "options": {
+            "cxxFlags": [
+              "-isystem",
+              "${envPath:SALTS_BASE_ROOT}/include",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_ace_leader_followers_contract_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_ace_leader_followers_contract_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_ace_leader_followers_contract_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_ace_leader_followers_contract_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60
+      },
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "options": {
+            "cxxFlags": [
+              "-isystem",
+              "${envPath:SALTS_BASE_ROOT}/include",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_component_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_component_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_component_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_component_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "options": {
+            "cxxFlags": [
+              "-isystem",
+              "${envPath:SALTS_BASE_ROOT}/include",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_trace_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_trace_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_trace_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_trace_cpp_test.cpp",
+          "cmeta_trace_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "options": {
+            "cxxFlags": [
+              "-isystem",
+              "${envPath:SALTS_BASE_ROOT}/include",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_fastpath_test.c",
+          "cmeta_fastpath_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_fastpath_cpp_test.cpp",
+          "cmeta_fastpath_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "options": {
+            "cxxFlags": [
+              "-isystem",
+              "${envPath:SALTS_BASE_ROOT}/include",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_fastpath_coroutine_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_fastpath_coroutine_test.c",
+          "cmeta_fastpath_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_coroutine",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_native_cmeta_data_temp": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_data_temp_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_cnet",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_enum_tu_contract_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_enum_tu_contract_test.c",
+          "cmeta_enum_tu_contract_peer.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "private": {
+            "flags": [
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_core_data_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_core_data_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_safety_contract_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_safety_contract_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "private": {
+            "flags": [
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-Werror=old-style-cast"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    }
+  }
+}

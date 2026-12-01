@@ -1,0 +1,610 @@
+{
+  "targets": {
+    "cmeta_native_configurator_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "configurator_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_configurator_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "configurator_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_generation_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_generation_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "runtimeDeps": [
+        "salts_service_host_provider_fixture",
+        "salts_service_host_provider_secondary_fixture"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/salts_service_host_provider_fixture.dll\"",
+              "COMPONENT_PROVIDER_SECONDARY_PLUGIN_PATH": "\"$builddir/plugins/salts_service_host_provider_secondary_fixture.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_fixture.dylib\"",
+              "COMPONENT_PROVIDER_SECONDARY_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_secondary_fixture.dylib\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_fixture.so\"",
+              "COMPONENT_PROVIDER_SECONDARY_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_secondary_fixture.so\""
+            }
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_publication_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_publication_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "salts_native_io",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "runtimeDeps": [
+        "salts_service_host_provider_fixture"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/salts_service_host_provider_fixture.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_fixture.dylib\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_fixture.so\""
+            }
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_concurrency_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_concurrency_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60
+      },
+      "runtimeDeps": [
+        "salts_service_host_provider_fixture"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/salts_service_host_provider_fixture.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_fixture.dylib\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "private": {
+            "defines": {
+              "COMPONENT_PROVIDER_PLUGIN_PATH": "\"$builddir/plugins/libsalts_service_host_provider_fixture.so\""
+            }
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_exclusive_fence_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_exclusive_fence_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_scope_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_scope_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_runtime_failure_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_runtime_failure_test.c",
+          "service_host_runtime_failure_adapter.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_provider",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_owner_c11": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "runtime_owner_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_plugin",
+          "cmeta_cflow",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "runtimeDeps": [
+        "salts_service_host_provider_fixture"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "SALTS_TEST_PROVIDER": "\"$builddir/plugins/salts_service_host_provider_fixture.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "SALTS_TEST_PROVIDER": "\"$builddir/plugins/libsalts_service_host_provider_fixture.dylib\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "private": {
+            "defines": {
+              "SALTS_TEST_PROVIDER": "\"$builddir/plugins/libsalts_service_host_provider_fixture.so\""
+            }
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_owner_cpp17": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "runtime_owner_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_plugin",
+          "cmeta_cflow",
+          "salts_cnet",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_service_host_provider_fixture": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "fixture_component_provider.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_provider"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_service_host_provider_secondary_fixture": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "fixture_component_provider_secondary.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_provider"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_runtime_abi_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "runtime_abi_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_runtime_abi_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "runtime_abi_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_configurator_abi_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "configurator_abi_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_service_host_abi_provider_1": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "fixture_service_host_abi_provider.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_provider"
+        ],
+        "defines": {
+          "ABI_TEST_PROVIDER_INDEX": "1"
+        }
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_service_host_abi_provider_2": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "fixture_service_host_abi_provider.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_provider"
+        ],
+        "defines": {
+          "ABI_TEST_PROVIDER_INDEX": "2"
+        }
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_abi_dso_c_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_abi_dso_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "args": [
+          "${artifact:salts_service_host_abi_provider_1}",
+          "${artifact:salts_service_host_abi_provider_2}"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_native_service_host_abi_dso_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "service_host_abi_dso_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_ace",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "args": [
+          "${artifact:salts_service_host_abi_provider_1}",
+          "${artifact:salts_service_host_abi_provider_2}"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    }
+  }
+}

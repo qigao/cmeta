@@ -444,6 +444,11 @@ typedef struct cflow_statechart_instance { void *impl; }
  * `instance` empty.
  *
  * Guard and executable callbacks run only on the borrowed SerialExecutor.
+ * An owner-affine SerialExecutor (`CMETA_EXEC_CAP_OWNER_AFFINE`) must be
+ * initialized from its captured owner thread outside callbacks; initialization
+ * cooperatively steps bounded Executor quanta until this instance's initial
+ * stabilization settles, while generic manual Executors and off-owner callers
+ * return `INVALID_EXECUTOR`.
  * Initial stabilization callbacks may run before this function returns; the
  * instance handle is not yet published, so no public instance API (including
  * close/cancel) is available from those callbacks. After successful return,
@@ -599,7 +604,10 @@ const char *cflow_statechart_instance_error(
 /**
  * Wait for this instance's posted work to settle, free owned storage, and
  * clear the handle. Unrelated work on a shared Executor is not awaited.
- * Returns `WOULD_BLOCK` from a callback on the same Executor without freeing.
+ * On an owner-affine SerialExecutor, the captured owner thread (outside
+ * callbacks) cooperatively steps bounded Executor quanta until this instance's
+ * tasks settle; off-owner callers and callbacks on the same Executor return
+ * `WOULD_BLOCK` without freeing.
  * An attached terminal adapter also returns `WOULD_BLOCK`; destroy that
  * adapter first. The instance handle remains valid in either case.
  * Concurrent admission/control calls must already have stopped.

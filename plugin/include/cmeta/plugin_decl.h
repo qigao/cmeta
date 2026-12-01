@@ -4,15 +4,40 @@
 #include <cmeta/plugin.h>
 #include <cmeta/invoke_decl.h>
 
+#ifdef __cplusplus
+template <typename T>
+constexpr typename std::enable_if<std::is_signed<T>::value, bool>::type
+cmeta_plugin_decl_nonnegative(T value) noexcept {
+    return value >= 0;
+}
+
+template <typename T>
+constexpr typename std::enable_if<!std::is_signed<T>::value, bool>::type
+cmeta_plugin_decl_nonnegative(T) noexcept {
+    return true;
+}
+
+#define CMETA_PLUGIN_DECL_NONNEG(value) (cmeta_plugin_decl_nonnegative(value))
+#else
+#define CMETA_PLUGIN_DECL_NONNEG(value) \
+    _Generic((value) + 0, \
+        int: (long long)(value) >= 0, \
+        long: (long long)(value) >= 0, \
+        long long: (long long)(value) >= 0, \
+        default: 1)
+#endif
+
 /* Publication is explicit and immutable. No registration, allocation or lease
  * acquisition occurs here. The loader still validates every foreign manifest.
  * An export list uses X(kind, source, export_id, contract_id, version, caps).
  * function source: FunctionInvokeDecl symbol; interface source: (Type, &value).
  * Each native function appears once per list; use distinct wrappers for aliases. */
 #define CMETA_PLUGIN_DECL_CHECK(kind,source,id,contract,version,caps) \
-    CMETA_STATIC_ASSERT((version) > 0 && (((version) & UINT32_MAX) == (version)), \
+    CMETA_STATIC_ASSERT((version) > 0 && CMETA_PLUGIN_DECL_NONNEG(version) && \
+        (((version) & UINT32_MAX) == (version)), \
         "Plugin contract version must fit a nonzero uint32_t"); \
-    CMETA_STATIC_ASSERT((caps) >= 0 && (((caps) & UINT64_MAX) == (caps)), \
+    CMETA_STATIC_ASSERT(CMETA_PLUGIN_DECL_NONNEG(caps) && \
+        (((caps) & UINT64_MAX) == (caps)), \
         "Plugin capabilities must fit a nonnegative uint64_t bit set"); \
     CMETA_PP_CAT(CMETA_PLUGIN_DECL_CHECK_,kind)(source)
 #define CMETA_PLUGIN_DECL_CHECK_function(source) \
@@ -36,12 +61,12 @@
  * These local value constructors initialize the immutable table; they never
  * mutate a registry or publish anything outside the explicit manifest. */
 #ifdef __cplusplus
-CMETA_INLINE cmeta_plugin_export_value cmeta_plugin_decl_function_value(
+constexpr cmeta_plugin_export_value cmeta_plugin_decl_function_value(
     const cmeta_function_desc *desc, const cmeta_function_abi_desc *abi,
-    cmeta_plugin_function_invoke_fn invoke) {
-    cmeta_plugin_export_value value = {};
-    value.function = {desc, abi, nullptr, invoke};
-    return value;
+    cmeta_plugin_function_invoke_fn invoke) noexcept {
+    return cmeta_plugin_export_value(
+        cmeta_plugin_function_value_tag{},
+        cmeta_plugin_function_export{desc, abi, nullptr, invoke});
 }
 #define CMETA_PLUGIN_DECL_VALUE_function(source) \
     cmeta_plugin_decl_function_value(FunctionMeta(source),FunctionAbi(source), \
@@ -86,7 +111,8 @@ CMETA_INLINE cmeta_plugin_export_value cmeta_plugin_decl_function_value(
 /* Runtime fields are uint32_t. Reject truncation before initializing them;
  * unlike a contract version, a semantic-version component may be zero. */
 #define CMETA_PLUGIN_DECL_VERSION_PART(part) \
-    CMETA_STATIC_ASSERT((part) >= 0 && (((part) & UINT32_MAX) == (part)), \
+    CMETA_STATIC_ASSERT(CMETA_PLUGIN_DECL_NONNEG(part) && \
+        (((part) & UINT32_MAX) == (part)), \
         "Plugin semantic version component must fit uint32_t");
 #define CMETA_PLUGIN_DECL_VERSION(major,minor,patch) \
     CMETA_PLUGIN_DECL_VERSION_PART(major) \

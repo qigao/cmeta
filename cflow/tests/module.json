@@ -1,0 +1,639 @@
+{
+  "forEach": [
+    {
+      "files": [
+        "cflow_dense_successor_index_test.c",
+        "cflow_adapter_lifecycle_test.c",
+        "cflow_statechart_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cflow",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ],
+          "includeDirs": [
+            "../src"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    },
+    {
+      "files": [
+        "cflow_ace_pipes_filters_test.c",
+        "cflow_plan_managed_test.c",
+        "cflow_stream_slice_test.c",
+        "cflow_stream_count_test.c",
+        "cflow_status_test.c",
+        "cflow_backend_test.c",
+        "cflow_interface_reflection_test.c",
+        "cflow_function_projection_test.c",
+        "cflow_machine_test.c",
+        "cflow_direct_test.c",
+        "cflow_seeded_reduce_test.c",
+        "cflow_certificate_test.c",
+        "cflow_scheduler_compat_test.c",
+        "cflow_header_cpp_test.cpp",
+        "cflow_operator_policy_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cflow",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ],
+          "includeDirs": [
+            "../src"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    },
+    {
+      "files": [
+        "cflow_stream_execution_test.c",
+        "cflow_statechart_instance_test.c",
+        "cflow_timer_event_test.c",
+        "cflow_execution_test.c",
+        "cflow_owner_scheduler_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cflow",
+            "salts_core",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ],
+          "includeDirs": [
+            "../src"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    },
+    {
+      "files": [
+        "cflow_stream_terminal_test.c",
+        "cflow_event_mailbox_test.c",
+        "cflow_machine_hierarchy_test.c",
+        "cflow_statechart_instance_adapter_test.c",
+        "cflow_statechart_hierarchy_adapter_test.c",
+        "cflow_machine_instance_test.c",
+        "cflow_actor_test.c",
+        "cflow_statechart_actor_test.c",
+        "cflow_io_actor_test.c",
+        "cflow_io_pipe_test.c",
+        "cflow_temporal_test.c",
+        "cflow_parallel_reduce_test.c",
+        "cflow_owner_executor_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cflow",
+            "salts_core",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ],
+          "includeDirs": [
+            "../src"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    }
+  ],
+  "targets": {
+    "cflow_graph_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_graph_test.c",
+          "cflow_test_ops.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_branching_views_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_branching_views_test.c",
+          "../benchmarks/cflow_branching_views.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "cmeta_cstl",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "includeDirs": [
+          "../benchmarks"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_pipeline_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_pipeline_test.c",
+          "cflow_test_ops.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "includeDirs": [
+          "../src"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_reactive_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_reactive_test.c",
+          "cflow_test_ops.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_readiness_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_readiness_test.c",
+          "readiness_fake_backend.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_SOURCE_ROOT}/native-io/src/readiness"
+        ]
+      },
+      "test": {
+        "tool": "python",
+        "args": [
+          "$moduledir/check_base_readiness.py",
+          "${envPath:SALTS_BASE_SOURCE_ROOT}",
+          "${env:SALTS_BASE_VERSION}",
+          "$target"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "CFLOW_TEST_EPOLL_READINESS": "1"
+            }
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_io_publisher_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_io_publisher_test.c",
+          "cflow_io_publisher_init_failure_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_io_file_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_io_file_test.c",
+          "cflow_io_file_init_failure_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_calculus_conformance_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_calculus_conformance_test.c",
+          "cflow_test_ops.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_cflow_owner_c11": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_owner_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_native_io",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_cflow_owner_cpp17": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_owner_cpp_test.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_native_io",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_executor_dso_fixture": {
+      "kind": "shared",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "cflow_executor_dso_fixture.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow"
+        ],
+        "defines": {
+          "CFLOW_EXECUTOR_DSO_FIXTURE_BUILD": "1"
+        }
+      },
+      "when": {
+        "os": "windows",
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_tinymock_interface_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_tinymock_interface_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "tinymock",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_ace_half_sync_async_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_ace_half_sync_async_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "salts_cnet",
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "libs": [
+              "ws2_32"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_io_native_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_io_native_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "includeDirs": [
+          "../src"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "libs": [
+              "ws2_32"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "CFLOW_TEST_NATIVE_EPOLL": "1"
+            }
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_io_native_adapter_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_io_native_adapter_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_native_io",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_io_native_sharded_adapter_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_io_native_sharded_adapter_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_native_io",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "libs": [
+              "ws2_32"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cflow_executor_dso_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_executor_dso_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cflow_executor_dso_fixture",
+          "cmeta_cflow",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "os": "windows",
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    }
+  }
+}

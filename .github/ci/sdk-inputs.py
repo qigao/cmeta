@@ -23,6 +23,7 @@ consumer = args.consumer.resolve()
 inputs = consumer / 'build/ci-inputs'
 infra = Path(os.environ['VCPKG_CACHE_REPOSITORY_ROOT']).resolve()
 reader = infra / 'scripts/restore-native-dependency.py'
+descriptors = Path(__file__).resolve().parents[2] / 'slates/dependencies'
 for key in ('SALTS_BASE_VERSION', 'VCPKG_CACHE_VERSION'):
     if not re.fullmatch(r'\d+\.\d+\.\d+', os.environ[key]):
         raise ValueError(key + ' must select an exact stable release')
@@ -106,11 +107,12 @@ if args.phase == 'prepare':
         acquire(value)
     for triplet in {p['triplet'] for p in matrix['include']}:
         lock = inputs / 'locks' / (triplet + '.json')
-        run('python', reader, 'resolve-release', consumer / 'cmake/dependencies' / (triplet + '.lock.json'), '--output-lock', lock)
+        run('python', reader, 'resolve-release', descriptors / (triplet + '.lock.json'),
+            '--output-lock', lock)
         run('python', reader, 'download', lock, '--destination', inputs / 'blobs')
     cache = release('qigao/vcpkg-cache', os.environ['VCPKG_CACHE_VERSION'])
     for name in ('re2c', 'lemon'):
-        lock = read(consumer / 'cmake' / (name + '.lock.json'))
+        lock = read(descriptors / (name + '.lock.json'))
         name_on_release = lock['source']['id'] + '.' + lock['source']['version'] + '.nupkg'
         value = asset(cache, name_on_release)
         if value['digest'] != 'sha256:' + lock['sha256']:
@@ -160,7 +162,7 @@ else:
     receipt = read(destination / 'receipt.json')
     values = {'SALTS_BASE_ROOT': root, 'VCPKG_INSTALLED_DIR': receipt['root']}
     for name in ('re2c', 'lemon'):
-        lock = read(consumer / 'cmake' / (name + '.lock.json'))
+        lock = read(descriptors / (name + '.lock.json'))
         values[name.upper() + '_ARCHIVE_FILE'] = inputs / 'blobs' / lock['sha256']
     environment(values)
     print(json.dumps({'profile': args.profile, 'baseSource': manifest['commit'], 'producer': manifest['ci']['runId']}))

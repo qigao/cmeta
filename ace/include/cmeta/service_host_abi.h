@@ -11,8 +11,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* Link and execute against the library itself; do not infer the library ABI
- * merely from a matching installed header or CMake target. */
+/* Link and execute against the library itself to verify its ABI. */
 uint32_t salts_configurator_abi_version(void);
 uint32_t salts_service_host_abi_version(void);
 /* Exact-epoch link marker: an ABI-major mismatch must fail at link time,

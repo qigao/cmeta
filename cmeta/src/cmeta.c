@@ -87,8 +87,10 @@ CMETA_EXACT_INTEGER_TRAITS(int64);
 CMETA_EXACT_INTEGER_TRAITS(uint64);
 #undef CMETA_EXACT_INTEGER_TRAITS
 
-static const cmeta_type_traits cmeta_traits_size_storage = {.flags = CMETA_TRAIT_TRIVIAL_COPY |
-                                                                     CMETA_TRAIT_TRIVIAL_DESTROY};
+CMETA_DEFINE_TRIVIAL_TRAITS(cmeta_size, size_t)
+static const cmeta_type_traits cmeta_traits_size_storage = {
+    CMETA_TRIVIAL_TRAIT_FLAGS, cmeta_size_equal,          cmeta_size_hash,   cmeta_size_compare,
+    cmeta_size_copy_construct, cmeta_size_move_construct, cmeta_size_destroy};
 
 #define CMETA_DEFINE_FLOAT_TRAITS(prefix, type, bits_type, zero, nan_hash)                         \
   static bool prefix##_equal(const void *left, const void *right) {                                \

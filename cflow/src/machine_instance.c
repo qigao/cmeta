@@ -62,6 +62,8 @@ typedef struct cflow_machine_instance_impl {
     size_t event_capacity;
     size_t observation_capacity;
     sync_mutex_t lock;
+    sync_cond_t tasks_changed;
+    size_t task_reservations;
     const char *error;
     bool error_owned;
     uint64_t completed;
@@ -140,6 +142,7 @@ static int compare_action_binding(const void *left, const void *right) {
 static void instance_impl_free(cflow_machine_instance_impl *impl) {
     if (impl == NULL) return;
     if (impl->mailbox_initialized) cflow_mailbox_destroy(&impl->mailbox);
+    if (impl->tasks_changed != NULL) sync_cond_destroy(&impl->tasks_changed);
     if (impl->lock != NULL) sync_mutex_destroy(&impl->lock);
     if (impl->error_owned) free((void *)impl->error);
     free(impl->observation_value);
@@ -702,7 +705,43 @@ static void machine_executor_task(void *user) {
     if (repost) (void)schedule_machine_task(impl);
 }
 
+static void machine_executor_task_cancel(void *user) {
+    cflow_machine_instance_impl *impl =
+        (cflow_machine_instance_impl *)user;
+    bool need_fail = false;
+    if (impl == NULL) return;
+    sync_mutex_lock(&impl->lock);
+    if (impl->worker_phase == CFLOW_MACHINE_WORKER_SCHEDULED)
+        impl->worker_phase = CFLOW_MACHINE_WORKER_IDLE;
+    need_fail = !impl->done && impl->error == NULL;
+    sync_mutex_unlock(&impl->lock);
+    if (need_fail)
+        fail_runtime(impl, "machine SerialExecutor is closed", false);
+}
+
+static void machine_executor_task_finalize(void *user) {
+    cflow_machine_instance_impl *impl =
+        (cflow_machine_instance_impl *)user;
+    if (impl == NULL) return;
+    sync_mutex_lock(&impl->lock);
+    if (impl->task_reservations != 0u) --impl->task_reservations;
+    if (impl->task_reservations == 0u)
+        sync_cond_broadcast(&impl->tasks_changed);
+    sync_mutex_unlock(&impl->lock);
+}
+
+static void machine_executor_task_legacy(void *user) {
+    machine_executor_task(user);
+    machine_executor_task_finalize(user);
+}
+
 static bool schedule_machine_task(cflow_machine_instance_impl *impl) {
+    const cflow_executor_task task = {
+        .run = machine_executor_task,
+        .cancel = machine_executor_task_cancel,
+        .finalize = machine_executor_task_finalize,
+        .user = impl
+    };
     cflow_admission_status status;
     if (impl == NULL) return false;
     sync_mutex_lock(&impl->lock);
@@ -722,14 +761,26 @@ static bool schedule_machine_task(cflow_machine_instance_impl *impl) {
         sync_mutex_unlock(&impl->lock);
         return true;
     }
+    if (impl->task_reservations == SIZE_MAX) {
+        sync_mutex_unlock(&impl->lock);
+        fail_runtime(impl, "machine SerialExecutor is full", false);
+        return false;
+    }
+    ++impl->task_reservations;
     impl->worker_phase = CFLOW_MACHINE_WORKER_SCHEDULED;
     sync_mutex_unlock(&impl->lock);
 
-    status = cflow_executor_try_post(
-        impl->executor, machine_executor_task, impl);
+    status = cflow_executor_try_post_task(impl->executor, &task);
+    if (status == CFLOW_ADMISSION_INVALID_ARGUMENT) {
+        status = cflow_executor_try_post(
+            impl->executor, machine_executor_task_legacy, impl);
+    }
     if (status != CFLOW_ADMISSION_ACCEPTED) {
         sync_mutex_lock(&impl->lock);
         impl->worker_phase = CFLOW_MACHINE_WORKER_IDLE;
+        if (impl->task_reservations != 0u) --impl->task_reservations;
+        if (impl->task_reservations == 0u)
+            sync_cond_broadcast(&impl->tasks_changed);
         sync_mutex_unlock(&impl->lock);
         fail_runtime(impl,
                      status == CFLOW_ADMISSION_FULL
@@ -1115,9 +1166,10 @@ cflow_machine_instance_status cflow_machine_instance_init_internal(
     impl->observation_value = (unsigned char *)malloc(
         impl->observation_capacity);
     sync_mutex_init(&impl->lock);
+    sync_cond_init(&impl->tasks_changed);
     if (impl->state_value == NULL || impl->target_value == NULL ||
         impl->event_value == NULL || impl->observation_value == NULL ||
-        impl->lock == NULL) {
+        impl->lock == NULL || impl->tasks_changed == NULL) {
         instance_impl_free(impl);
         return CFLOW_MACHINE_INSTANCE_ALLOCATION_FAILED;
     }
@@ -1168,6 +1220,13 @@ cflow_mailbox_status cflow_machine_instance_try_send_detach_internal(
     if (impl == NULL || !impl->mailbox_initialized)
         return CFLOW_MAILBOX_INVALID_ARGUMENT;
     return cflow_mailbox_try_send_detach_internal(&impl->mailbox, event, out_waker);
+}
+
+cflow_executor *cflow_machine_instance_executor_internal(
+    const cflow_machine_instance *instance) {
+    const cflow_machine_instance_impl *impl = instance != NULL
+        ? (const cflow_machine_instance_impl *)instance->impl : NULL;
+    return impl != NULL ? impl->executor : NULL;
 }
 
 bool cflow_machine_instance_timer_payload_capacity(
@@ -1405,10 +1464,10 @@ void cflow_machine_instance_destroy(cflow_machine_instance *instance) {
      * and then freeing the Machine would leave borrowed task state dangling.
      * Only the captured owner thread may cooperatively settle these tasks.
      * Callback/wrong-owner destroy is a caller violation. */
-    if (owner_bound &&
-        (!cflow_executor_owner_is_thread_internal(impl->executor) ||
-         cflow_executor_is_current_internal(impl->executor))) {
-        assert(!"owner-bound Machine destroy requires an idle owner caller");
+    if ((owner_bound &&
+         !cflow_executor_owner_is_thread_internal(impl->executor)) ||
+        cflow_executor_is_current_internal(impl->executor)) {
+        assert(!"Machine destroy requires a non-callback owner caller");
         abort(); /* a void destroy cannot safely report partial teardown */
     }
 
@@ -1419,15 +1478,23 @@ void cflow_machine_instance_destroy(cflow_machine_instance *instance) {
     if (mailbox_armed) cflow_waitable_cancel(&impl->mailbox_waitable);
 
     if (owner_bound) {
-        /* Host must quiesce new producers before destroying Machine state. */
-        while (cflow_executor_pending(impl->executor) != 0u) {
+        /* Settle only this Machine's admitted tasks on the shared Executor. */
+        for (;;) {
+            bool settled;
+            sync_mutex_lock(&impl->lock);
+            settled = impl->task_reservations == 0u;
+            sync_mutex_unlock(&impl->lock);
+            if (settled) break;
             if (!cflow_executor_run_one(impl->executor)) {
                 assert(!"owner-bound Machine has unprogressable tasks");
                 abort(); /* never free a queued task's borrowed Machine state */
             }
         }
     } else {
-        (void)cflow_executor_wait_idle(impl->executor);
+        sync_mutex_lock(&impl->lock);
+        while (impl->task_reservations != 0u)
+            sync_cond_wait(&impl->tasks_changed, &impl->lock);
+        sync_mutex_unlock(&impl->lock);
     }
     instance->impl = NULL;
     instance_impl_free(impl);

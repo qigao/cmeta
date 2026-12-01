@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit the canonical native executables against the one installed Core owner.
+"""Audit executables from the legacy CMake SDK against the installed Core owner.
 
 Only original Salts CMeta/Plugin/ServiceHost/CFlow implementation is allowed
 beside the one installed SaltsCore Foundation DLL/DSO owner. No static Runtime

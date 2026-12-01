@@ -50,8 +50,7 @@ history 布局或 TinyTest 的 libc-only 依赖。比较策略归 TinyMock，类
 在已配置的 VS x64 开发环境中复验：
 
 ```powershell
-cmake --build --preset win-release-user --target tinymock_reflect_test tinymock_reflect_cpp_test
-ctest --preset win-release-user -R "^tinymock_reflect.*test$" --output-on-failure
+slate test --preset tests-msvc --compiler msvc --filter tinymock_reflect
 ```
 
 ## 所有权与 admission 协议
@@ -77,8 +76,8 @@ MED：TinyMock 的公开状态布局随此次功能更新，需要库与消费�
 脚本须迁移到 `FunctionDeclResult` / `FunctionDeclAsAbiResult` 或 Interface `FR` 行。
 原精确函数 ABI、Interface dispatch 和 TinyTest API 保持不变。
 
-验证使用正式 history/actions/return、generated Function/Interface、Plugin lease、C++ guard
-及 installed-SDK CTest；不以 descriptor 指针相等、源码文本检查或独立类型注册表证明行为。
+正式测试覆盖 history/actions/return、generated Function/Interface、Plugin lease 和 C++ guard，
+并通过语义类型比较验证 descriptor。
 
 ## 入口与迁移
 

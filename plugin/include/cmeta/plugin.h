@@ -116,10 +116,32 @@ typedef struct cmeta_plugin_function_export {
     cmeta_plugin_function_invoke_fn invoke;
 } cmeta_plugin_function_export;
 
+#ifdef __cplusplus
+struct cmeta_plugin_function_value_tag {};
+#endif
+
+#if defined(_MSC_VER) || defined(__clang__) || defined(__GNUC__)
+#  pragma push_macro("interface")
+#  undef interface
+#endif
 typedef union cmeta_plugin_export_value {
     cmeta_plugin_interface_export interface;
     cmeta_plugin_function_export function;
+#ifdef __cplusplus
+    constexpr cmeta_plugin_export_value() noexcept
+        : interface{nullptr, nullptr} {}
+    constexpr cmeta_plugin_export_value(
+        cmeta_plugin_interface_export value) noexcept
+        : interface(value) {}
+    constexpr cmeta_plugin_export_value(
+        cmeta_plugin_function_value_tag,
+        cmeta_plugin_function_export value) noexcept
+        : function(value) {}
+#endif
 } cmeta_plugin_export_value;
+#if defined(_MSC_VER) || defined(__clang__) || defined(__GNUC__)
+#  pragma pop_macro("interface")
+#endif
 
 /*
  * One immutable semantic export row.
@@ -172,8 +194,15 @@ typedef struct cmeta_plugin_manifest {
     cmeta_plugin_destroy_fn destroy;
 } cmeta_plugin_manifest;
 
-#define CMETA_PLUGIN_EXPORT_SIZE ((uint32_t)sizeof(cmeta_plugin_export))
-#define CMETA_PLUGIN_MANIFEST_SIZE ((uint32_t)sizeof(cmeta_plugin_manifest))
+#ifdef __cplusplus
+#  define CMETA_PLUGIN_EXPORT_SIZE \
+    (static_cast<uint32_t>(sizeof(cmeta_plugin_export)))
+#  define CMETA_PLUGIN_MANIFEST_SIZE \
+    (static_cast<uint32_t>(sizeof(cmeta_plugin_manifest)))
+#else
+#  define CMETA_PLUGIN_EXPORT_SIZE ((uint32_t)sizeof(cmeta_plugin_export))
+#  define CMETA_PLUGIN_MANIFEST_SIZE ((uint32_t)sizeof(cmeta_plugin_manifest))
+#endif
 
 typedef const cmeta_plugin_manifest *(CMETA_PLUGIN_CALL *cmeta_plugin_query_fn)(
     uint32_t host_abi);
@@ -305,8 +334,10 @@ cmeta_plugin_status cmeta_plugin_registry_init(
 
 /*
  * path is borrowed, NUL-terminated UTF-8. On Windows, paths containing a
- * directory separator are resolved to an absolute path before loading.
- * Their dependency search uses DLL_LOAD_DIR | DEFAULT_DIRS: the plugin
+ * directory separator or ASCII drive prefix (for example "C:plugin.dll") are
+ * resolved to an absolute path before loading; NTFS alternate data streams
+ * ("foo.dll:stream") are rejected as CMETA_PLUGIN_INVALID_ARGUMENT.
+ * Explicit-path dependency search uses DLL_LOAD_DIR | DEFAULT_DIRS: the plugin
  * directory, application directory, System32 and explicitly registered user
  * directories. Ordinary cwd/PATH entries are not added to that search.
  * Bare names retain the platform's existing name-search policy. Loading

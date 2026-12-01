@@ -103,8 +103,8 @@ Core 和 E 的 Linux SDK 使用不同的新安装前缀 `stage/issue984-core/cla
 这不是新分支全平台 CI 全部通过的声明。#986 / #987 的 macOS 和其他矩阵仍以各自
 运行结果为准，不得以 Windows/Linux 或原历史提交的通过替代。
 
-当前合并组使用正式 preset 复验，核心不传不存在的 native thunk 开关。
-以下筛选对应当前 Unix native/plugin 组，范围与上述历史语义专项分组不同：
+以下命令记录当时合并组的 Unix native/plugin 验证。当前 checkout 使用
+[Slate 测试配置](../README.md#build-and-test-with-slate)。
 
 ```sh
 cmake --preset linux-clang-release-ci -DENABLE_TESTS=ON -DBUILD_TESTS=ON -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF

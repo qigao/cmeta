@@ -24,39 +24,67 @@ cmeta_plugin_status cmeta_plugin_platform_close(
     return CMETA_PLUGIN_OK;
 }
 
-static bool cmeta_plugin_windows_explicit_path(const wchar_t *path) {
-    const wchar_t *cursor;
-    if (path == NULL)
-        return false;
-    for (cursor = path; *cursor != L'\0'; ++cursor) {
-        if (*cursor == L'\\' || *cursor == L'/')
-            return true;
-    }
-    return false;
+static bool cmeta_plugin_windows_ascii_drive(wchar_t ch) {
+    return (ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z');
 }
 
-static wchar_t *cmeta_plugin_windows_absolute_path(const wchar_t *path) {
+static cmeta_plugin_status cmeta_plugin_windows_classify_path(
+    const wchar_t *path,
+    bool *out_explicit) {
+    const wchar_t *cursor;
+    bool has_drive_prefix = false;
+    bool has_separator = false;
+
+    if (path == NULL || path[0] == L'\0' || out_explicit == NULL)
+        return CMETA_PLUGIN_INVALID_ARGUMENT;
+
+    *out_explicit = false;
+    if (cmeta_plugin_windows_ascii_drive(path[0]) && path[1] == L':') {
+        if (path[2] == L'\0')
+            return CMETA_PLUGIN_INVALID_ARGUMENT;
+        has_drive_prefix = true;
+        cursor = path + 2;
+    } else {
+        cursor = path;
+    }
+
+    for (; *cursor != L'\0'; ++cursor) {
+        if (*cursor == L':')
+            return CMETA_PLUGIN_INVALID_ARGUMENT;
+        if (*cursor == L'\\' || *cursor == L'/')
+            has_separator = true;
+    }
+
+    *out_explicit = has_drive_prefix || has_separator;
+    return CMETA_PLUGIN_OK;
+}
+
+static cmeta_plugin_status cmeta_plugin_windows_absolute_path(
+    const wchar_t *path,
+    wchar_t **out_absolute) {
     DWORD required;
     DWORD written;
     wchar_t *absolute;
 
-    if (path == NULL)
-        return NULL;
+    if (path == NULL || out_absolute == NULL)
+        return CMETA_PLUGIN_INVALID_ARGUMENT;
+    *out_absolute = NULL;
 
     required = GetFullPathNameW(path, 0u, NULL, NULL);
     if (required == 0u)
-        return NULL;
+        return CMETA_PLUGIN_LOAD_FAILED;
 
     absolute = (wchar_t *)malloc((size_t)required * sizeof(*absolute));
     if (absolute == NULL)
-        return NULL;
+        return CMETA_PLUGIN_ALLOCATION_FAILED;
 
     written = GetFullPathNameW(path, required, absolute, NULL);
     if (written == 0u || written >= required) {
         free(absolute);
-        return NULL;
+        return CMETA_PLUGIN_LOAD_FAILED;
     }
-    return absolute;
+    *out_absolute = absolute;
+    return CMETA_PLUGIN_OK;
 }
 
 cmeta_plugin_status cmeta_plugin_platform_open(
@@ -66,10 +94,13 @@ cmeta_plugin_status cmeta_plugin_platform_open(
     int wide_length;
     wchar_t *wide_path;
     wchar_t *absolute_path = NULL;
+    bool explicit_path = false;
+    cmeta_plugin_status status;
     HMODULE module;
     FARPROC symbol;
 
-    if (path == NULL || out_library == NULL || out_query == NULL)
+    if (path == NULL || path[0] == '\0' || out_library == NULL ||
+        out_query == NULL)
         return CMETA_PLUGIN_INVALID_ARGUMENT;
 
     out_library->handle = NULL;
@@ -77,7 +108,7 @@ cmeta_plugin_status cmeta_plugin_platform_open(
 
     wide_length = MultiByteToWideChar(
         CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
-    if (wide_length <= 0)
+    if (wide_length <= 1)
         return CMETA_PLUGIN_INVALID_ARGUMENT;
 
     wide_path = (wchar_t *)malloc((size_t)wide_length * sizeof(*wide_path));
@@ -91,11 +122,17 @@ cmeta_plugin_status cmeta_plugin_platform_open(
         return CMETA_PLUGIN_INVALID_ARGUMENT;
     }
 
-    if (cmeta_plugin_windows_explicit_path(wide_path)) {
-        absolute_path = cmeta_plugin_windows_absolute_path(wide_path);
-        if (absolute_path == NULL) {
+    status = cmeta_plugin_windows_classify_path(wide_path, &explicit_path);
+    if (status != CMETA_PLUGIN_OK) {
+        free(wide_path);
+        return status;
+    }
+
+    if (explicit_path) {
+        status = cmeta_plugin_windows_absolute_path(wide_path, &absolute_path);
+        if (status != CMETA_PLUGIN_OK) {
             free(wide_path);
-            return CMETA_PLUGIN_LOAD_FAILED;
+            return status;
         }
         /* Keep dependency discovery within the plugin directory and the
          * application's explicitly trusted Windows search directories. */

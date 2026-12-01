@@ -519,6 +519,13 @@ bool cflow_scheduler_owner_is_thread_internal(
            scheduler_on_owner((const owner_schedule_state *)scheduler->self);
 }
 
+cflow_executor *cflow_scheduler_owner_executor_internal(
+    const cflow_scheduler *scheduler) {
+    if (!owner_scheduler_matches(scheduler) || scheduler->self == NULL)
+        return NULL;
+    return ((const owner_schedule_state *)scheduler->self)->executor;
+}
+
 static bool owner_bind(cflow_scheduler *scheduler,
                        cflow_executor *owner_executor,
                        size_t ready_capacity, size_t timer_capacity) {

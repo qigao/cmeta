@@ -750,30 +750,36 @@ spec("CSTL trees") {
         btree_raw_destroy_storage(&tree);
     }
 
-    bench("path-local tree replacement") {
-        BTree(int, long, btree);
-        BPlusTree(int, long, bplus);
-        enum { BENCH_ENTRY_COUNT = 256 };
-        int key;
-        long value = 1L;
+    it("guards uninitialized tree queries and exposes const key_at") {
+        btree_t raw_bt = {0};
+        bplus_tree_t raw_bp = {0};
+        BTree(int, long, bt);
+        BPlusTree(int, long, bp);
+        const int key = 12;
+        const long val = 34L;
+        const int *bt_key;
+        const int *bp_key;
 
-        check_equal(btree_init_with_order(&btree, 4u, BENCH_ENTRY_COUNT),
-                    STL_OK);
-        check_equal(bplus_tree_init_with_order(&bplus, 4u,
-                                               BENCH_ENTRY_COUNT),
-                    STL_OK);
-        for (key = 0; key < BENCH_ENTRY_COUNT; ++key) {
-            check_equal(int_btree_put(&btree, key, (long)key), STL_OK);
-            check_equal(int_bplus_put(&bplus, key, (long)key),
-                        STL_OK);
-        }
-        key = BENCH_ENTRY_COUNT / 2;
-        benchmark_ops("replace one BTree and one BPlusTree entry", 64, 2) {
-            (void)int_btree_put(&btree, key, value);
-            (void)int_bplus_put(&bplus, key, value);
-            ++value;
-        }
-        bplus_tree_destroy(&bplus);
-        btree_destroy(&btree);
+        check_equal(btree_size(&raw_bt), (size_t)0u);
+        check_equal(btree_capacity(&raw_bt), (size_t)0u);
+        check_equal(btree_entry_limit(&raw_bt), (size_t)0u);
+        check_true(btree_empty(&raw_bt));
+        check_equal(bplus_tree_size(&raw_bp), (size_t)0u);
+        check_equal(bplus_tree_capacity(&raw_bp), (size_t)0u);
+        check_equal(bplus_tree_entry_limit(&raw_bp), (size_t)0u);
+        check_true(bplus_tree_empty(&raw_bp));
+
+        check_equal(btree_init(&bt, 4u), STL_OK);
+        check_equal(bplus_tree_init(&bp, 4u), STL_OK);
+        check_equal(btree_put(&bt, &key, &val), STL_OK);
+        check_equal(bplus_tree_put(&bp, &key, &val), STL_OK);
+        bt_key = (const int *)btree_key_at((const btree_t *)&bt, 0u);
+        bp_key = (const int *)bplus_tree_key_at((const bplus_tree_t *)&bp, 0u);
+        check_not_null(bt_key);
+        check_not_null(bp_key);
+        check_equal(*bt_key, 12);
+        check_equal(*bp_key, 12);
+        bplus_tree_destroy(&bp);
+        btree_destroy(&bt);
     }
 }

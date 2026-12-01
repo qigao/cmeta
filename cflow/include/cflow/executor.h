@@ -254,10 +254,10 @@ bool cflow_executor_worker_init_with_capacity(cflow_executor *executor,
  * NOT change an accepted admission into a rejection.
  *
  * This Executor advertises SERIAL|MANUAL|OWNER_AFFINE. The explicit owner
- * capability permits Machine execution without misrepresenting
- * a generic caller-driven Manual Executor as a worker Executor.
- * Statechart initialization is still synchronous and rejects caller-driven
- * Executors until an owner-safe initial stabilization contract is available. No live task
+ * capability permits Machine and Statechart execution on the captured owner
+ * thread without misrepresenting a generic caller-driven Manual Executor as a
+ * worker Executor. Statechart initialization and destruction cooperatively
+ * step bounded owner quanta until that instance's own tasks settle. No live task
  * can migrate to another owner. It owns no CNet backend, connection, or loop.
  *
  * Successful descriptor admission copies the descriptor. Accepted callbacks

@@ -591,4 +591,36 @@ suite("CSTL hash ownership") {
         }
         check_equal(destroys, (size_t)94u);
     }
+
+    it("preserves descriptor and supports transactional replacement on HashSet from_array") {
+        static const int first_items[] = {10, 20, 10};
+        static const int second_items[] = {30, 40, 50};
+        HashSet(int, set);
+        const cmeta_container_desc *expected_desc = set.cmeta.descriptor;
+
+        check_not_null(expected_desc);
+        check_equal(hash_set_from_array(&set, first_items, 3u, 4u), STL_OK);
+        check_true(set.cmeta.descriptor == expected_desc);
+        check_equal(hash_set_size(&set), (size_t)2u);
+
+        /* Capacity failure on replacement leaves existing elements and descriptor intact. */
+        check_equal(hash_set_from_array(&set, second_items, 3u, 2u),
+                    STL_CAPACITY_EXCEEDED);
+        check_true(set.cmeta.descriptor == expected_desc);
+        check_equal(hash_set_size(&set), (size_t)2u);
+        check_true(hash_set_contains(&set, &first_items[0]));
+
+        /* Valid replacement swaps elements transactionally and preserves descriptor. */
+        check_equal(hash_set_from_array(&set, second_items, 3u, 4u), STL_OK);
+        check_true(set.cmeta.descriptor == expected_desc);
+        check_equal(hash_set_size(&set), (size_t)3u);
+        check_false(hash_set_contains(&set, &first_items[0]));
+        check_true(hash_set_contains(&set, &second_items[2]));
+
+        check_equal(hash_bytes(NULL, 4u, NULL), (size_t)1u);
+        check_false(hash_key_equal(NULL, NULL, 0u, NULL));
+        check_false(hash_key_equal(NULL, first_items, 4u, NULL));
+
+        hash_set_destroy(&set);
+    }
 }

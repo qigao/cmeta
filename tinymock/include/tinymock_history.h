@@ -34,6 +34,10 @@ bool tinymock_cmeta_function_equal(
     const cmeta_function_desc *left,
     const cmeta_function_desc *right);
 
+bool tinymock_cmeta_function_storage_compatible(
+    const cmeta_function_desc *left,
+    const cmeta_function_desc *right);
+
 void tinymock_cmeta_history_init(tinymock_cmeta_history *history,
                                  const cmeta_function_desc *function);
 void tinymock_cmeta_history_reset(tinymock_cmeta_history *history,

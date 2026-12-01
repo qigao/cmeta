@@ -167,11 +167,12 @@ const void *btree_get_const(const btree_t *tree, const void *key);
 bool btree_contains(const btree_t *tree, const void *key);
 stl_status btree_remove(btree_t *tree, const void *key, void *out_value);
 size_t btree_size(const btree_t *tree);
+/* Node-based B-tree indexable slot span equals the current live entry count. */
 size_t btree_capacity(const btree_t *tree);
 size_t btree_entry_limit(const btree_t *tree);
 uint64_t btree_generation(const btree_t *tree);
 bool btree_empty(const btree_t *tree);
-void *btree_key_at(btree_t *tree, size_t index);
+const void *btree_key_at(const btree_t *tree, size_t index);
 const void *btree_key_at_const(const btree_t *tree, size_t index);
 void *btree_value_at(btree_t *tree, size_t index);
 const void *btree_value_at_const(const btree_t *tree, size_t index);

@@ -1,0 +1,104 @@
+{
+  "targets": {
+    "cmeta_data_reflect_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_data_reflect_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "labels": [
+          "benchmark"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cmeta_binding_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_binding_benchmark.c",
+          "cmeta_binding_benchmark_target.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true,
+      "test": {
+        "labels": [
+          "benchmark"
+        ]
+      }
+    },
+    "cmeta_fastpath_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_fastpath_benchmark.c",
+          "cmeta_fastpath_benchmark_target.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true,
+      "test": {
+        "labels": [
+          "benchmark"
+        ]
+      }
+    },
+    "cmeta_trace_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cmeta_trace_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts_tinytest",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true,
+      "test": {
+        "labels": [
+          "benchmark"
+        ]
+      }
+    }
+  }
+}

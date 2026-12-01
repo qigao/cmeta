@@ -2,6 +2,7 @@
 #include "executor_internal.h"
 #include <core/error_codes.h>
 #include <threads/thread_pool.h>
+#include <threads/threads.h>
 
 #include <limits.h>
 #include <stdint.h>
@@ -133,7 +134,7 @@ typedef struct cflow_pool_executor_state {
     atomic_int lifecycle;
 } cflow_pool_executor_state;
 
-static _Thread_local cflow_manual_executor_state *manual_current = NULL;
+static SALTS_THREAD_LOCAL cflow_manual_executor_state *manual_current = NULL;
 
 static void manual_maybe_close(cflow_manual_executor_state *state) {
     if (state->lifecycle == CFLOW_EXECUTOR_CLOSING &&

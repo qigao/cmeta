@@ -25,8 +25,8 @@ inspection follows [`INSPECTION.md`](INSPECTION.md): immutable descriptors plus
 canonical semantic queries, without a second meta object model or runtime RTTI.
 
 [`FASTPATH.md`](FASTPATH.md) specifies bounded C11 static keys and typed static
-calls, their publication/provider lifetimes, and explicitly enabled x86_64 /
-AArch64 assembly backends. Portable atomics remain the default implementation.
+calls, their publication/provider lifetimes, and the portable C11 atomics
+implementation.
 
 ## Public programming model
 
@@ -150,8 +150,7 @@ v2 校验读取和 v2 绑定后读取；绑定准备放在计时外，结果不�
 Windows VS 开发环境中可复验：
 
 ```sh
-cmake --build --preset win-release-user --target cmeta_data_reflect_benchmark
-ctest --preset win-release-user -R "^cmeta_data_reflect_benchmark$" -LE "^$" -V
+slate test --preset benchmarks-msvc --compiler msvc --filter cmeta_data_reflect_benchmark
 ```
 
 迁移时保留 stable ID、原生对象布局和 provider，只读声明保持原入口；原先依赖
@@ -192,11 +191,9 @@ The pointer is an unevaluated type witness. Both C11 and C++17 select the same
 canonical descriptor, reject unknown/volatile pointer types, and evaluate only
 the selected descriptor expression once. See [typed selection](LANGUAGE_REFERENCE.md#schema-driven-data-selection).
 
-Optional `CMeta::CMetaNative` specializes admitted `int(int)` calls and borrowed
-`int(void *, int)` receiver bindings as bounded leaf thunks. Enable
-`CMETA_BUILD_NATIVE_THUNKS` explicitly on x86-64 Windows/Linux; the default is OFF.
-Redirection requires quiescence and never extends provider/Plugin lifetimes.
-See [native ownership, qualification and benchmarks](NATIVE_THUNKS.md).
+`CMeta::CMetaNative` and `CMETA_BUILD_NATIVE_THUNKS` were retired in the split
+static SDK. The corresponding headers live under `native/include`. Historical
+design and qualification notes remain in [NATIVE_THUNKS.md](NATIVE_THUNKS.md).
 
 `<cmeta/bind.h>` generates receiver and ordinary parameter binding with explicit
 scalar snapshots or borrowed pointers, exact native thunks, and canonical
@@ -257,7 +254,7 @@ and rejects excess input or an insufficient item budget with
 allocation or ownership registry. Element payload allocation remains governed
 by the element provider's byte budget.
 
-For example, a consumer linked with `CMeta::CMeta` can use:
+For example, a consumer linked with `cmeta_cmeta` can use:
 
 ```c
 #include <cmeta/fixed_array.h>
@@ -443,7 +440,7 @@ lake exe cmeta-signature-gen --write ../../cmeta/include/cmeta/generated/builtin
 lake exe cmeta-signature-gen --check ../../cmeta/include/cmeta/generated/builtin_signature_manifest.h
 ```
 
-The checked-in header means ordinary CMake builds and installed CMeta headers
+The checked-in header means ordinary Slate builds and installed CMeta headers
 do not require Lean. Application-defined `CMETA_USER_TYPE_LIST` and
 `CMETA_USER_*_RELATION_LIST` macros remain manual shared configuration.
 

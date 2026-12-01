@@ -1002,6 +1002,34 @@ static void managed_action_send(runtime_fixture *fixture) {
     check_true(cflow_executor_wait_idle(&fixture->executor));
 }
 
+typedef struct owner_foreign_statechart_probe {
+    cflow_statechart_instance *instance;
+    const cflow_statechart_instance_config *config;
+    atomic_int init_status;
+    atomic_int destroy_status;
+} owner_foreign_statechart_probe;
+
+static void foreign_init_statechart(void *user) {
+    owner_foreign_statechart_probe *probe =
+        (owner_foreign_statechart_probe *)user;
+    cflow_statechart_instance temp = {0};
+    atomic_store(
+        &probe->init_status,
+        (int)cflow_statechart_instance_init(&temp, probe->config));
+}
+
+static void foreign_destroy_statechart(void *user) {
+    owner_foreign_statechart_probe *probe =
+        (owner_foreign_statechart_probe *)user;
+    atomic_store(
+        &probe->destroy_status,
+        (int)cflow_statechart_instance_destroy(probe->instance));
+}
+
+static void owner_trailing_task_increment(void *user) {
+    atomic_fetch_add((atomic_int *)user, 1);
+}
+
 suite("CFlow Statechart instance initial configuration") {
     it("enters nested compound defaults and projects its sole leaf") {
         runtime_fixture fixture;
@@ -1923,10 +1951,27 @@ suite("CFlow Statechart instance initial configuration") {
         runtime_fixture_destroy(&fixture);
     }
 
-    it("rejects a manual executor without publishing an instance") {
+    it("rejects a manual executor and stabilizes an owner-affine executor on its owner thread") {
         runtime_fixture fixture;
         cflow_statechart_instance_config config;
+        owner_foreign_statechart_probe foreign_probe = {0};
+        sync_thread_t foreign = {0};
+        cflow_machine_state_id actual[3] = {0};
+        const cflow_machine_state_id expected[] = {70u, 20u, 90u};
+        size_t count = 0u;
+        uint64_t version = 0u;
+        atomic_int trailing_runs = 0;
+        const int payload = 5;
+        const cflow_event_view event = {100u, &cmeta_type_int, &payload};
+
         nested_compound_fixture(&fixture);
+        fixture.events[0] = (cflow_event_type){100u, &cmeta_type_int};
+        fixture.transitions[2] = (cflow_statechart_transition){
+            12u, 90u, CFLOW_STATECHART_TRIGGER_EVENT, 100u, 0u,
+            0u, 0u, CFLOW_STATECHART_TRANSITION_INTERNAL, 0u, 2u};
+        fixture.definition.events = fixture.events;
+        fixture.definition.event_count = 1u;
+        fixture.definition.transition_count = 3u;
         check_equal(cflow_statechart_build(
                         &fixture.statechart, &fixture.definition),
                     CFLOW_STATECHART_OK);
@@ -1944,13 +1989,56 @@ suite("CFlow Statechart instance initial configuration") {
                     CFLOW_STATECHART_INSTANCE_INVALID_EXECUTOR);
         check_null(fixture.instance.impl);
         cflow_executor_destroy(&fixture.executor);
+
         check_true(cflow_executor_owner_init_with_capacity(
-            &fixture.executor, 4u, NULL, NULL));
-        /* Initial stabilization synchronously waits for a worker today.
-         * Do not silently accept owner-manual until it can be driven safely. */
+            &fixture.executor, 8u, NULL, NULL));
+        foreign_probe.instance = &fixture.instance;
+        foreign_probe.config = &config;
+        check_equal(sync_thread_create(
+                        &foreign, foreign_init_statechart, &foreign_probe),
+                    0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&foreign_probe.init_status),
+                    (int)CFLOW_STATECHART_INSTANCE_INVALID_EXECUTOR);
+
         check_equal(cflow_statechart_instance_init(&fixture.instance, &config),
-                    CFLOW_STATECHART_INSTANCE_INVALID_EXECUTOR);
+                    CFLOW_STATECHART_INSTANCE_OK);
+        check_not_null(fixture.instance.impl);
+        check_equal(cflow_statechart_instance_copy_configuration(
+                        &fixture.instance, actual, 3u, &count, &version),
+                    CFLOW_STATECHART_SNAPSHOT_OK);
+        check_equal(count, (size_t)3u);
+        check_equal(version, UINT64_C(1));
+        check_equal(actual, expected, sizeof(expected));
+        check_equal(cflow_statechart_instance_current_state(&fixture.instance),
+                    (cflow_machine_state_id)90u);
+
+        check_equal(sync_thread_create(
+                        &foreign, foreign_destroy_statechart, &foreign_probe),
+                    0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&foreign_probe.destroy_status),
+                    (int)CFLOW_STATECHART_INSTANCE_WOULD_BLOCK);
+        check_not_null(fixture.instance.impl);
+
+        /* Queue one Statechart driver task ahead of an unrelated owner task;
+         * instance destroy must settle only its own task. */
+        check_equal(cflow_statechart_instance_try_send(
+                        &fixture.instance, &event),
+                    CFLOW_MAILBOX_OK);
+        check_equal(cflow_executor_try_post(
+                        &fixture.executor, owner_trailing_task_increment,
+                        &trailing_runs),
+                    CFLOW_ADMISSION_ACCEPTED);
+        check_equal(cflow_executor_pending(&fixture.executor), (size_t)2u);
+        cflow_statechart_instance_close(&fixture.instance);
+        check_equal(cflow_statechart_instance_destroy(&fixture.instance),
+                    CFLOW_STATECHART_INSTANCE_OK);
         check_null(fixture.instance.impl);
+        check_equal(cflow_executor_pending(&fixture.executor), (size_t)1u);
+        check_equal(atomic_load(&trailing_runs), 0);
+        check_true(cflow_executor_run_one(&fixture.executor));
+        check_equal(atomic_load(&trailing_runs), 1);
         runtime_fixture_destroy(&fixture);
     }
 

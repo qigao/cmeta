@@ -1,0 +1,97 @@
+{
+  "targets": {
+    "cflow_native_socket_example": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_native_socket_example.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "examples"
+      },
+      "test": {
+        "labels": [
+          "example"
+        ],
+        "tool": "python",
+        "args": [
+          "$moduledir/run_example.py",
+          "$target"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "libs": [
+              "ws2_32"
+            ]
+          }
+        }
+      ]
+    },
+    "cflow_native_pipe_example": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_native_pipe_example.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "examples"
+      },
+      "test": {
+        "labels": [
+          "example"
+        ],
+        "tool": "python",
+        "args": [
+          "$moduledir/run_example.py",
+          "$target"
+        ]
+      }
+    },
+    "cflow_native_file_example": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_native_file_example.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "examples"
+      },
+      "test": {
+        "labels": [
+          "example"
+        ],
+        "tool": "python",
+        "args": [
+          "$moduledir/run_example.py",
+          "$target"
+        ]
+      }
+    }
+  }
+}

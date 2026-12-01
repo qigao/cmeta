@@ -165,6 +165,7 @@ stl_status deque_from_array_bytes(deque_t *deque, const void *elements,
     if (deque->initialized) return STL_INVALID_ARGUMENT;
     if ((count && !elements) || count > limit)
         return count > limit ? STL_CAPACITY_EXCEEDED : STL_INVALID_ARGUMENT;
+    if (count != 0u && elem_size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
     status = deque_init_bytes(&temporary, elem_size, elem_align, limit);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -182,10 +183,11 @@ stl_status deque_raw_from_array(deque_t *deque, const void *elements, size_t cou
     stl_status status;
     size_t index;
     uint64_t generation;
-    if (!deque) return STL_INVALID_ARGUMENT;
+    if (!deque || !type) return STL_INVALID_ARGUMENT;
     if (deque->initialized) return STL_INVALID_ARGUMENT;
     if ((count && !elements) || count > limit)
         return count > limit ? STL_CAPACITY_EXCEEDED : STL_INVALID_ARGUMENT;
+    if (count != 0u && type->size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
     status = deque_raw_init(&temporary, type, limit);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -222,10 +224,23 @@ stl_status deque_clear(deque_t *deque) {
     return STL_OK;
 }
 stl_status deque_reserve(deque_t *deque, size_t min_capacity) {
-    bool changed;
-    stl_status status = deque_grow_to(deque, min_capacity, &changed);
-    if (status == STL_OK && changed) ++deque->generation;
-    return status;
+    deque_t zero_snapshot = {0};
+    bool materialized = false;
+    bool changed = false;
+    stl_status status;
+    if (!deque) return STL_INVALID_ARGUMENT;
+    if (!deque_valid(deque) && deque_is_typed_semantic_zero(deque) &&
+        min_capacity == 0u)
+        return STL_OK;
+    status = deque_materialize_for_mutation(deque, &zero_snapshot, &materialized);
+    if (status != STL_OK) return status;
+    status = deque_grow_to(deque, min_capacity, &changed);
+    if (status != STL_OK) {
+        deque_rollback_materialization(deque, &zero_snapshot, materialized);
+        return status;
+    }
+    if (changed) ++deque->generation;
+    return STL_OK;
 }
 
 stl_status deque_push_back(deque_t *deque, const void *elem) {

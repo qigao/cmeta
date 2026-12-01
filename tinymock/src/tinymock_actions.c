@@ -10,7 +10,8 @@ static bool tinymock_cmeta_actions_function_ok(
   return actions && function &&
          cmeta_function_desc_valid(function) &&
          (!actions->function ||
-          tinymock_cmeta_function_equal(actions->function, function));
+          tinymock_cmeta_function_storage_compatible(
+              actions->function, function));
 }
 
 static bool tinymock_cmeta_output_param_valid(
@@ -64,6 +65,7 @@ bool tinymock_cmeta_actions_set_output(
     const void *value) {
   const cmeta_param_desc *param;
   tinymock_cmeta_output_action *action;
+  tinymock_cmeta_value prepared = {0};
 
   if (!value ||
       !tinymock_cmeta_actions_function_ok(actions, function) ||
@@ -75,16 +77,17 @@ bool tinymock_cmeta_actions_set_output(
   if (!tinymock_cmeta_output_param_valid(param))
     return false;
 
-  action = &actions->outputs[param_index];
-  tinymock_cmeta_output_action_reset(action);
-
   if (!tinymock_cmeta_value_copy(
-          &action->value, param->type->pointee, value))
+          &prepared, param->type->pointee, value))
     return false;
 
+  action = &actions->outputs[param_index];
+  tinymock_cmeta_output_action_reset(action);
+  action->value = prepared;
   action->enabled = true;
   action->param_index = param_index;
-  actions->function = function;
+  if (!actions->function)
+    actions->function = function;
   return true;
 }
 
@@ -107,7 +110,8 @@ bool tinymock_cmeta_actions_set_output_name(
 bool tinymock_cmeta_actions_clear_output(
     tinymock_cmeta_actions *actions,
     size_t param_index) {
-  if (!actions || param_index >= TINYMOCk_MAX_ARGS)
+  if (!actions || param_index >= TINYMOCk_MAX_ARGS ||
+      (actions->function && param_index >= actions->function->param_count))
     return false;
   tinymock_cmeta_output_action_reset(&actions->outputs[param_index]);
   return true;
@@ -138,34 +142,22 @@ static bool tinymock_cmeta_output_destination(
 
   *out_destination = (void *)arg->object_pointer_identity;
   if (*out_destination != NULL)
-    return true;
+    return tinymock_cmeta_pointer_aligned(
+        *out_destination, param->type->pointee);
 
   return (param->flags & CMETA_PARAM_NULLABLE) != 0u;
 }
 
-bool tinymock_cmeta_actions_apply(
+static bool tinymock_cmeta_actions_apply_with_function(
     tinymock_cmeta_actions *actions,
     const cmeta_function_desc *function,
     size_t argc,
     const tinymock_cmeta_arg_view *args) {
-  if (!tinymock_cmeta_actions_function_ok(actions, function) ||
-      argc != function->param_count ||
-      argc > TINYMOCk_MAX_ARGS ||
-      (argc != 0u && !args))
-    return false;
-
-  actions->function = function;
-  return tinymock_cmeta_actions_apply_admitted(actions, argc, args);
-}
-
-bool tinymock_cmeta_actions_apply_admitted(tinymock_cmeta_actions *actions,
-    size_t argc, const tinymock_cmeta_arg_view *args) {
   void *destinations[TINYMOCk_MAX_ARGS] = {0};
   tinymock_cmeta_value prepared[TINYMOCk_MAX_ARGS] = {0};
-  const cmeta_function_desc *function;
   size_t index, previous;
   bool success = false;
-  if (!actions || !(function = actions->function) || argc != function->param_count ||
+  if (!actions || !function || argc != function->param_count ||
       argc > TINYMOCk_MAX_ARGS || (argc && !args)) return false;
 
   /* Admission pass: validate every enabled output before mutating any target. */
@@ -213,4 +205,34 @@ bool tinymock_cmeta_actions_apply_admitted(tinymock_cmeta_actions *actions,
 cleanup:
   for (index = 0; index < argc; ++index) tinymock_cmeta_value_reset(&prepared[index]);
   return success;
+}
+
+bool tinymock_cmeta_actions_apply(
+    tinymock_cmeta_actions *actions,
+    const cmeta_function_desc *function,
+    size_t argc,
+    const tinymock_cmeta_arg_view *args) {
+  const cmeta_function_desc *active;
+
+  if (!tinymock_cmeta_actions_function_ok(actions, function) ||
+      argc != function->param_count ||
+      argc > TINYMOCk_MAX_ARGS ||
+      (argc != 0u && !args))
+    return false;
+
+  active = actions->function ? actions->function : function;
+  if (!tinymock_cmeta_actions_apply_with_function(actions, active, argc, args))
+    return false;
+
+  if (!actions->function)
+    actions->function = function;
+  return true;
+}
+
+bool tinymock_cmeta_actions_apply_admitted(tinymock_cmeta_actions *actions,
+    size_t argc, const tinymock_cmeta_arg_view *args) {
+  if (!actions || !actions->function)
+    return false;
+  return tinymock_cmeta_actions_apply_with_function(
+      actions, actions->function, argc, args);
 }

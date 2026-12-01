@@ -12,8 +12,24 @@
 #define CMETA_PLUGIN_LINKER_ALIGNMENT 8
 #ifdef __cplusplus
 #define CMETA_PLUGIN_LINKER_EXTERN extern "C"
+#define CMETA_PLUGIN_LINKER_ADDR(ptr) \
+    (reinterpret_cast<uintptr_t>(static_cast<const void *>(ptr)))
+#define CMETA_PLUGIN_LINKER_ZERO_EXPORT {}
 #else
 #define CMETA_PLUGIN_LINKER_EXTERN extern
+#define CMETA_PLUGIN_LINKER_ADDR(ptr) ((uintptr_t)(const void *)(ptr))
+#define CMETA_PLUGIN_LINKER_ZERO_EXPORT {0}
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__) && defined(__SANITIZE_ADDRESS__)
+#define CMETA_PLUGIN_NO_ASAN __declspec(no_sanitize_address)
+#elif (defined(__SANITIZE_ADDRESS__) || CMETA_HAS_FEATURE(address_sanitizer)) && \
+    CMETA_HAS_ATTRIBUTE(no_sanitize)
+#define CMETA_PLUGIN_NO_ASAN __attribute__((no_sanitize("address")))
+#elif defined(__SANITIZE_ADDRESS__) && CMETA_HAS_ATTRIBUTE(no_sanitize_address)
+#define CMETA_PLUGIN_NO_ASAN __attribute__((no_sanitize_address))
+#else
+#define CMETA_PLUGIN_NO_ASAN
 #endif
 
 #if CMETA_SECTION_BACKEND == CMETA_SECTION_COFF
@@ -24,10 +40,14 @@
 #define CMETA_PLUGIN_LINKER_BOUNDS \
     CMETA_PLUGIN_LINKER_EXTERN const cmeta_plugin_export cmeta_plugin_linker_begin; \
     CMETA_PLUGIN_LINKER_EXTERN const cmeta_plugin_export cmeta_plugin_linker_end; \
-    CMETA_ATTR_SECTION(".sltexp$a") CMETA_ATTR_ALIGNED(CMETA_PLUGIN_LINKER_ALIGNMENT) \
-    const cmeta_plugin_export cmeta_plugin_linker_begin = {0}; \
-    CMETA_ATTR_SECTION(".sltexp$z") CMETA_ATTR_ALIGNED(CMETA_PLUGIN_LINKER_ALIGNMENT) \
-    const cmeta_plugin_export cmeta_plugin_linker_end = {0}; \
+    CMETA_PLUGIN_NO_ASAN CMETA_ATTR_SECTION(".sltexp$a") \
+    CMETA_ATTR_ALIGNED(CMETA_PLUGIN_LINKER_ALIGNMENT) \
+    const cmeta_plugin_export cmeta_plugin_linker_begin = \
+        CMETA_PLUGIN_LINKER_ZERO_EXPORT; \
+    CMETA_PLUGIN_NO_ASAN CMETA_ATTR_SECTION(".sltexp$z") \
+    CMETA_ATTR_ALIGNED(CMETA_PLUGIN_LINKER_ALIGNMENT) \
+    const cmeta_plugin_export cmeta_plugin_linker_end = \
+        CMETA_PLUGIN_LINKER_ZERO_EXPORT; \
     CMETA_PLUGIN_LINKER_KEEP(cmeta_plugin_linker_begin) \
     CMETA_PLUGIN_LINKER_KEEP(cmeta_plugin_linker_end)
 #define CMETA_PLUGIN_LINKER_FIRST (&cmeta_plugin_linker_begin + 1)
@@ -66,7 +86,8 @@ CMETA_STATIC_ASSERT(CMETA_ALIGNOF(cmeta_plugin_export) <= CMETA_PLUGIN_LINKER_AL
     exports(CMETA_PLUGIN_DECL_CHECK) \
     exports(CMETA_PLUGIN_DECL_BRIDGE) \
     CMETA_PLUGIN_LINKER_EXTERN const cmeta_plugin_export name[] CMETA_PLUGIN_LINKER_LOCAL; \
-    CMETA_PLUGIN_LINKER_STORAGE CMETA_ATTR_ALIGNED(CMETA_PLUGIN_LINKER_ALIGNMENT) \
+    CMETA_PLUGIN_NO_ASAN CMETA_PLUGIN_LINKER_STORAGE \
+    CMETA_ATTR_ALIGNED(CMETA_PLUGIN_LINKER_ALIGNMENT) \
     const cmeta_plugin_export name[] = { exports(CMETA_PLUGIN_DECL_ROW) }; \
     CMETA_PLUGIN_LINKER_KEEP(name) \
     CMETA_STATIC_ASSERT(sizeof(name)/sizeof(name[0]) > 0 && \
@@ -76,7 +97,8 @@ CMETA_STATIC_ASSERT(CMETA_ALIGNOF(cmeta_plugin_export) <= CMETA_PLUGIN_LINKER_AL
 #define CMETA_PLUGIN_DECLARE_LINKER(name,id,version,count,lifecycle) \
     CMETA_PLUGIN_DECLARE_LINKER_I(name,id,version,count,lifecycle)
 #define CMETA_PLUGIN_DECLARE_LINKER_I(name,id,version,count,lifecycle) \
-    CMETA_STATIC_ASSERT((count) > 0 && (count) <= CMETA_PLUGIN_MAX_EXPORTS && \
+    CMETA_STATIC_ASSERT((count) > 0 && CMETA_PLUGIN_DECL_NONNEG(count) && \
+        (count) <= CMETA_PLUGIN_MAX_EXPORTS && \
         (((count) & UINT32_MAX) == (count)), \
         "Plugin linker count must be an integer within capacity"); \
     CMETA_PLUGIN_LINKER_BOUNDS \
@@ -89,8 +111,8 @@ CMETA_STATIC_ASSERT(CMETA_ALIGNOF(cmeta_plugin_export) <= CMETA_PLUGIN_LINKER_AL
     }; \
     CMETA_PLUGIN_QUERY_EXPORT const cmeta_plugin_manifest *CMETA_PLUGIN_CALL \
     cmeta_plugin_query(uint32_t host_abi) { \
-        const uintptr_t first = (uintptr_t)(const void *)CMETA_PLUGIN_LINKER_FIRST; \
-        const uintptr_t last = (uintptr_t)(const void *)CMETA_PLUGIN_LINKER_LAST; \
+        const uintptr_t first = CMETA_PLUGIN_LINKER_ADDR(CMETA_PLUGIN_LINKER_FIRST); \
+        const uintptr_t last = CMETA_PLUGIN_LINKER_ADDR(CMETA_PLUGIN_LINKER_LAST); \
         if (host_abi != CMETA_PLUGIN_ABI_VERSION || last < first || \
             last - first != (count) * sizeof(cmeta_plugin_export)) return NULL; \
         return &name##__manifest; \

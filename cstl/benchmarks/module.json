@@ -1,0 +1,28 @@
+{
+  "targets": {
+    "cstl_tree_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cstl_tree_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cstl",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "labels": [
+          "benchmark"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    }
+  }
+}

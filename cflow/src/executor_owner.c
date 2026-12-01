@@ -35,7 +35,7 @@ typedef struct cflow_owner_executor_state {
     bool running;
 } cflow_owner_executor_state;
 
-static _Thread_local cflow_owner_executor_state *owner_current;
+static SALTS_THREAD_LOCAL cflow_owner_executor_state *owner_current;
 
 static bool owner_on_thread(const cflow_owner_executor_state *s) {
     return s && s->owner_thread == sync_thread_current_token();

@@ -834,15 +834,15 @@ stl_status btree_reserve(btree_t *tree,
 }
 
 size_t btree_size(const btree_t *tree) {
-  return tree == NULL ? 0u : tree->size;
+  return btree_valid(tree) ? tree->size : 0u;
 }
 
 size_t btree_capacity(const btree_t *tree) {
-  return tree == NULL ? 0u : tree->size;
+  return btree_valid(tree) ? tree->size : 0u;
 }
 
 size_t btree_entry_limit(const btree_t *tree) {
-  return tree == NULL ? 0u : tree->entry_limit;
+  return btree_valid(tree) ? tree->entry_limit : 0u;
 }
 
 uint64_t btree_generation(const btree_t *tree) {
@@ -850,13 +850,13 @@ uint64_t btree_generation(const btree_t *tree) {
 }
 
 bool btree_empty(const btree_t *tree) {
-  return tree == NULL || tree->size == 0u;
+  return !btree_valid(tree) || tree->size == 0u;
 }
 
-void *btree_key_at(btree_t *tree, size_t index) {
+const void *btree_key_at(const btree_t *tree, size_t index) {
   const void *key;
   const void *value;
-  return btree_pair_at(tree, index, &key, &value) ? (void *)key : NULL;
+  return btree_pair_at(tree, index, &key, &value) ? key : NULL;
 }
 
 const void *btree_key_at_const(const btree_t *tree,

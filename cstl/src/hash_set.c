@@ -71,12 +71,16 @@ static stl_status hash_set_from_common(
     size_t entry_limit, hash_fn hash, hash_equal_fn equal,
     void *ctx) {
   hash_set_t temporary = {0};
+  const cmeta_container_desc *kind;
+  const cmeta_type_desc *saved_type;
+  uint64_t generation;
   stl_status status;
   size_t index;
 
-  if (set == NULL || set->table.initialized)
+  if (set == NULL || (count != 0u && keys == NULL))
     return STL_INVALID_ARGUMENT;
-  if (count != 0u && keys == NULL) return STL_INVALID_ARGUMENT;
+  if (count != 0u && key_size > SIZE_MAX / count)
+    return STL_CAPACITY_EXCEEDED;
   status = key_type != NULL
                ? hash_set_raw_init(&temporary, key_type, entry_limit)
                : hash_set_init_bytes(&temporary, key_size, key_align,
@@ -90,7 +94,14 @@ static stl_status hash_set_from_common(
       return status;
     }
   }
-  temporary.table.generation = set->table.generation + UINT64_C(1);
+  kind = set->cmeta.descriptor;
+  saved_type = key_type != NULL ? key_type : set->element_type;
+  generation = set->table.generation + UINT64_C(1);
+  if (set->table.initialized)
+    hash_set_raw_destroy_storage(set);
+  temporary.cmeta.descriptor = kind;
+  temporary.element_type = saved_type;
+  temporary.table.generation = generation;
   *set = temporary;
   return STL_OK;
 }

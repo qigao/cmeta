@@ -22,9 +22,9 @@ CMeta owns type metadata, typed interfaces, reflection and structured resource
 contracts. ACE uses those semantics for interceptors, component/service
 construction, activation, scoped lifetimes and Plugin leases. Configurator,
 ServiceHost and Plugin each retain their existing lifecycle authority.
-`CMeta::ACE` packages Configurator and ServiceHost in one static archive;
-`CMeta::Provider` supplies both declaration contracts without the ACE runtime.
-`CMeta::Plugin` remains the independent loader and Registry owner.
+`cmeta_ace` packages Configurator and ServiceHost in one static archive;
+`cmeta_provider` supplies both declaration contracts without the ACE runtime.
+`cmeta_plugin` remains the independent loader and Registry owner.
 
 CFlow supplies CMeta-based actor, reactive, DAG and state machine execution
 integrations. NativeIO owner,
@@ -40,8 +40,8 @@ complete SDK build is blocked. See the [current integration status](README.md#me
 
 ## Invariants
 
-1. This repository exports **`CMeta::Name`** targets. Imported native owners
-   from SaltsCore retain **`Salts::Name`**.
+1. This repository exports [CMeta's Slate packages](README.md#install-and-consume-the-sdk).
+   The SDK stages the SaltsBase inputs required by those packages.
 2. Salts imports a clean, installed **shared SaltsCore** and never links or
    compiles a second copy of native state.
 3. No package aliases, 2.x fallback build, retained native implementation

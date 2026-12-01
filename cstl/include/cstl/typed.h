@@ -19,6 +19,11 @@
 #include <cstl/bplus_tree.h>
 #include <cstl/detail/instance_meta.h>
 
+CMETA_STATIC_ASSERT(
+    (int)CMETA_OK == (int)STL_OK &&
+        (int)CMETA_INVALID_ARGUMENT == (int)STL_INVALID_ARGUMENT,
+    "generated typed CSTL inline methods assume matching OK and INVALID_ARGUMENT status codes");
+
 #ifndef __cplusplus
 #include <cstl/detail/typed_facade.h>
 #endif

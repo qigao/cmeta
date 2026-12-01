@@ -1,6 +1,7 @@
 #define TINYTEST_NO_MAIN
 #include "tinymock_value.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,6 +10,41 @@ typedef union tinymock_cmeta_max_align {
   long long as_long_long;
   void *as_pointer;
 } tinymock_cmeta_max_align;
+
+static bool tinymock_cmeta_align_power_of_two(size_t align) {
+  return align != 0u && (align & (align - 1u)) == 0u;
+}
+
+bool tinymock_cmeta_storage_type_compatible(
+    const cmeta_type_desc *left,
+    const cmeta_type_desc *right) {
+  if (!cmeta_type_desc_valid(left) || !cmeta_type_desc_valid(right) ||
+      !tinymock_cmeta_align_power_of_two(left->align) ||
+      !cmeta_type_equal(left, right) ||
+      left->kind != right->kind ||
+      left->size != right->size ||
+      left->align != right->align)
+    return false;
+
+  if (left->kind == CMETA_T_POINTER &&
+      left->pointee != NULL &&
+      right->pointee != NULL) {
+    if (left->pointee->kind != right->pointee->kind ||
+        left->pointee->size != right->pointee->size ||
+        left->pointee->align != right->pointee->align)
+      return false;
+  }
+  return true;
+}
+
+bool tinymock_cmeta_pointer_aligned(
+    const void *pointer,
+    const cmeta_type_desc *type) {
+  return pointer != NULL &&
+         type != NULL &&
+         tinymock_cmeta_align_power_of_two(type->align) &&
+         ((uintptr_t)pointer % type->align) == 0u;
+}
 
 void tinymock_cmeta_value_init(tinymock_cmeta_value *value) {
   if (!value) return;
@@ -47,13 +83,28 @@ static bool tinymock_cmeta_value_allocate(
   if (!value || value->allocation || value->constructed || !type ||
       type->size == 0u || type->size > TINYMOCk_MAX_VALUE_BYTES)
     return false;
-  if (type->align == 0u ||
-      type->align > _Alignof(tinymock_cmeta_max_align))
+  if (!tinymock_cmeta_align_power_of_two(type->align) ||
+      type->align > TINYMOCk_MAX_VALUE_BYTES)
     return false;
 
-  value->allocation = malloc(type->size);
-  if (!value->allocation) return false;
-  value->data = value->allocation;
+  if (type->align <= _Alignof(tinymock_cmeta_max_align)) {
+    value->allocation = malloc(type->size);
+    if (!value->allocation) return false;
+    value->data = value->allocation;
+  } else {
+    const size_t pad = type->align - 1u;
+    uintptr_t raw;
+    if (type->size > SIZE_MAX - pad) return false;
+    value->allocation = malloc(type->size + pad);
+    if (!value->allocation) return false;
+    raw = (uintptr_t)value->allocation;
+    if (raw > UINTPTR_MAX - pad) {
+      free(value->allocation);
+      value->allocation = NULL;
+      return false;
+    }
+    value->data = (void *)((raw + pad) & ~(uintptr_t)pad);
+  }
   value->type = type;
   return true;
 }
@@ -70,7 +121,8 @@ bool tinymock_cmeta_value_copy_admitted(tinymock_cmeta_value *value,
     const cmeta_type_desc *type, const void *source) {
   const cmeta_type_traits *traits;
 
-  if (!value || !source || !tinymock_cmeta_value_allocate(value, type))
+  if (!value || !tinymock_cmeta_pointer_aligned(source, type) ||
+      !tinymock_cmeta_value_allocate(value, type))
     return false;
 
   traits = type->traits;
@@ -133,7 +185,8 @@ bool tinymock_cmeta_value_clone(
 
 bool tinymock_cmeta_value_take_data(tinymock_cmeta_value *value,
     const cmeta_lifecycle_binding *binding, void *source) {
-  if (!binding || !binding->ops || !binding->ops->move || !source ||
+  if (!binding || !binding->ops || !binding->ops->move ||
+      !tinymock_cmeta_pointer_aligned(source, binding->ops->storage_type) ||
       !tinymock_cmeta_value_allocate(value, binding->ops->storage_type)) return false;
   value->lifecycle = *binding;
   if (cmeta_lifecycle_init(binding, value->data) != CMETA_OK) {
@@ -160,7 +213,10 @@ bool tinymock_cmeta_value_can_move(const tinymock_cmeta_value *value) {
 
 bool tinymock_cmeta_value_move(tinymock_cmeta_value *value, void *destination) {
   const cmeta_type_traits *traits;
-  if (!destination || !tinymock_cmeta_value_can_move(value) || destination == value->data) return false;
+  if (!tinymock_cmeta_value_can_move(value) ||
+      !tinymock_cmeta_pointer_aligned(destination, value->type) ||
+      destination == value->data)
+    return false;
   traits = value->type->traits;
   if (value->type->kind == CMETA_T_POINTER ||
       (traits->flags & (CMETA_TRAIT_TRIVIAL_COPY | CMETA_TRAIT_TRIVIAL_DESTROY)) ==
@@ -182,7 +238,8 @@ bool tinymock_cmeta_value_write(
   const cmeta_type_desc *type;
 
   if (!value || value->lifecycle.ops || !value->constructed || !value->data ||
-      !destination || destination == value->data || !value->type)
+      !value->type || !tinymock_cmeta_pointer_aligned(destination, value->type) ||
+      destination == value->data)
     return false;
 
   type = value->type;

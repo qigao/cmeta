@@ -175,11 +175,12 @@ bool bplus_tree_contains(const bplus_tree_t *tree, const void *key);
 stl_status bplus_tree_remove(bplus_tree_t *tree, const void *key,
                              void *out_value);
 size_t bplus_tree_size(const bplus_tree_t *tree);
+/* Node-based B+-tree indexable slot span equals the current live entry count. */
 size_t bplus_tree_capacity(const bplus_tree_t *tree);
 size_t bplus_tree_entry_limit(const bplus_tree_t *tree);
 uint64_t bplus_tree_generation(const bplus_tree_t *tree);
 bool bplus_tree_empty(const bplus_tree_t *tree);
-void *bplus_tree_key_at(bplus_tree_t *tree, size_t index);
+const void *bplus_tree_key_at(const bplus_tree_t *tree, size_t index);
 const void *bplus_tree_key_at_const(const bplus_tree_t *tree, size_t index);
 void *bplus_tree_value_at(bplus_tree_t *tree, size_t index);
 const void *bplus_tree_value_at_const(const bplus_tree_t *tree, size_t index);

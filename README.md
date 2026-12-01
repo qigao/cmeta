@@ -23,10 +23,9 @@ git clone https://github.com/qigao/cmeta.git
 cd cmeta
 ```
 
-Start with [.env.example](.env.example), restore matching upstream SDKs and
-load your local `.env` into the parent shell. Follow the
-[build instructions](#build-and-tests) for your compiler's CMake user preset.
-CMake does not load dotenv files or restore SDKs implicitly.
+Start with [.env.example](.env.example) and restore matching upstream SDKs.
+Use [Slate and Ninja](#build-and-test-with-slate) to build or test the source.
+See [Install and consume the SDK](#install-and-consume-the-sdk) for downstream use.
 
 ## Salts ecosystem
 
@@ -37,18 +36,15 @@ CMake does not load dotenv files or restore SDKs implicitly.
 
 ## Upstream dependency versions
 
-CMeta 0.1.7 selects SaltsBase 0.1.8 and vcpkg-cache 0.1.3.
+CMeta 0.1.12 selects SaltsBase 0.1.11 and vcpkg-cache 0.1.9.
 The formal native test graph uses SaltsCNet 0.1.22 with the same Base SDK;
 the existing `SALTSCORE_ROOT` input selects the `SaltsCNet` package prefix.
-The tests link the shared `Salts::CNet` target, so they do not resolve the
-unused static Crypto target's GmSSL dependency. Production CMeta does not
-depend on the network SDK. Public CMeta APIs and ABI layout are
-unchanged; the API compatibility floor remains Base 0.1.4.
+The CNet tests link the shared library built from that release. Production
+targets use SaltsBase, with an API compatibility floor of Base 0.1.4.
 
-The released CMeta 0.1.6 archives require Base 0.1.6. Their package configs and
-release assets remain immutable. Build 0.1.7 against Base 0.1.8 to generate a
-matching exact dependency in `CMetaConfig.cmake`, then rebuild downstream
-hosts/plugins together. SDK publication follows successful qualification of the complete CI matrix.
+Use Base 0.1.11 to reproduce the SDK from this checkout. Build downstream
+hosts and provider DSOs against the same SDK. SDK publication requires
+qualification of the complete CI matrix.
 
 Select the upstream SDK release through `VCPKG_CACHE_VERSION` in the parent
 environment (for example, by loading the local `.env`). Use the same version
@@ -56,14 +52,14 @@ for the `VCPKG_CACHE_REPOSITORY_ROOT` checkout. Values contain the version
 without the `v` prefix; missing variables fail rather than choosing `latest`.
 The shared `resolve-release` entry point is required (not present in v0.1.2).
 
-The per-triplet files in `cmake/dependencies/` are release descriptors. Their
+The per-triplet files in `slates/dependencies/` are release descriptors. Their
 historical `.lock.json` suffix is retained; `source.kind=github-release`
 distinguishes them from generated literal URL/hash locks. Resolve the selected
 release into the build directory before restoring it:
 
 ```sh
 python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" resolve-release \
-  "cmake/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
+  "slates/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
   --output-lock "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json"
 python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locked \
   "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
@@ -71,22 +67,19 @@ python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locke
   --payload vcpkg_installed
 ```
 
-Set `VCPKG_INSTALLED_DIR` to the reported root for the selected preset. The
-resolver requires the published asset's SHA-256 digest; the existing restore
-checks downloaded bytes and preserves immutable installations. Changing a
-version never overwrites an old SDK. CMake does not load `.env` or download
-the dependency SDK implicitly. Existing host-tool package locks remain exact.
+Set `VCPKG_INSTALLED_DIR` to the reported root when building the CNet test
+SDK from source. The resolver requires the published asset's SHA-256 digest.
+Restoration verifies the downloaded bytes and installs each version under
+its own prefix. CMeta's Slate build expects the Base SDK at
+`SALTS_BASE_ROOT`.
 
-CI uses the same named repository Actions variables and selects local shared
-actions from the chosen infrastructure checkout. SaltsBase and SaltsCNet
-prepare jobs resolve once, then distribute generated locks and verified blobs
-to all matrix workers. For 0.1.12, PR and master CI pin
+CI resolves the inputs once, then distributes generated locks and verified
+archives to the matrix jobs. For 0.1.12, PR and master CI pin
 `SALTS_BASE_VERSION=0.1.11`, `VCPKG_CACHE_VERSION=0.1.9`,
 `SALTS_CORE_VERSION=0.1.22` and
 `SALTS_CORE_REF=2fe2ba29803d874dd5106998b537d3acd55338fe` (the published
 CNet 0.1.22 source). Manual dispatch can explicitly choose another matched
-set; release qualification uses the pinned set. No stale repository variable
-or older SDK fallback. CNet remains a test-only source SDK.
+set. Release qualification uses the pinned set.
 
 This keeps consumer version policy in the environment, asset digests in the
 upstream release, and generated restore locks in build inputs. Updating a
@@ -103,13 +96,20 @@ and TLS belong to [Salts CNet](https://github.com/qigao/salts-cnet).
 
 ## Targets and dependency ownership
 
-The package exports `CMeta::CMeta`, `CMeta::Provider`, `CMeta::ACE`,
-`CMeta::PluginABI`, `CMeta::Plugin`, `CMeta::CFlow`, `CMeta::CSTL`,
-`CMeta::CSTLStream` and `CMeta::TinyMock`. TinyMock uses Base's TinyTest runtime;
-TinyTest itself is unchanged.
+| Capability | Slate SDK package |
+| --- | --- |
+| Reflection and metadata | `cmeta_cmeta` |
+| Provider declarations | `cmeta_provider` |
+| Component and service lifecycle | `cmeta_ace` |
+| Plugin ABI | `cmeta_plugin_abi` |
+| Plugin runtime | `cmeta_plugin` |
+| CFlow | `cmeta_cflow` |
+| CSTL | `cmeta_cstl` |
+| CSTL Stream | `cmeta_cstl_stream` |
+| TinyMock | `tinymock` |
 
-Production imports `Salts::Core`, `Salts::NativeIO` and `Salts::Coroutine`
-from the exact installed Base SDK. Former Platform/Concurrency targets are
+Production imports Core, NativeIO, Coroutine and TinyTest from SaltsBase.
+Former Platform/Concurrency targets are
 consolidated into Core. CFlow uses the public `threadpool_is_current()` to
 check callback identity before joining a pool. Base retains the sole authority;
 there is no private declaration or duplicate thread-local state in CFlow.
@@ -119,54 +119,75 @@ CMeta owns its existing fast-key implementation used by tracing and fault
 controls. Native UUID storage follows Base's `uuid_t` byte array; CMeta retains
 its stable `salts.uuid` metadata identity and 16-byte value layout.
 
-## Build and tests
+## Build and test with Slate
 
-Copy `.env.example` to the ignored local `.env`, set machine paths, and import
-those entries into the invoking shell. CMake does not read dotenv files.
-`SALTS_BASE_VERSION` selects the exact installed SDK at `SALTS_BASE_ROOT`.
-Its compiler, architecture and runtime must match the user preset. Missing
-inputs and incompatible SDKs stop configuration.
+Install [Slate 0.1.21](https://github.com/qigao/slates-build/releases/tag/v0.1.21)
+or later and Ninja. Slate reads the project's `.env` and
+uses values from the invoking environment when supplied. Set `SALTS_BASE_ROOT`
+to the installed SDK for the selected compiler and architecture. Product builds
+require the Base SDK. Tests also need Python, Git, `SALTSCORE_ROOT` pointing to
+the matching CNet SDK, and `SALTS_BASE_SOURCE_ROOT` pointing to the Git checkout
+at `v${SALTS_BASE_VERSION}` for the readiness test.
 
-The full test graph additionally uses `SALTS_CORE_VERSION` and `SALTSCORE_ROOT`
-for existing CNet composition cases. These cases require a current split Core
-SDK; the historical monorepo SDK with the same CMake version is insufficient.
-The CMeta product package does not export this test dependency.
+On Windows with MSVC, set `VSDEVCMD_BAT` and run:
+
+```sh
+slate doctor --preset tests-msvc --compiler msvc
+slate build --preset tests-msvc --compiler msvc
+slate test --preset tests-msvc --compiler msvc
+```
+
+With LLVM-MinGW, set `LLVM_MINGW_ROOT` and use `--compiler llvm-mingw` with
+`tests` or `release`. The native Windows ARM64 MSVC CI profile uses
+`tests-msvc-arm64`. On Linux use `--compiler clang` or `--compiler gcc`
+with the corresponding Base SDK. On macOS use `--compiler clang`.
+`--platform` selects a configured target. Android requires
+`ANDROID_NDK_TOOLCHAIN_DIR` pointing to the NDK LLVM toolchain for the host.
+
+`benchmarks` and `examples` select their module-owned targets, and `slate test`
+can list them with `--list` or run them with `--label benchmark` and
+`--label example`. Use `benchmarks-msvc` and `examples-msvc` for MSVC. Linux
+sanitizer presets `asan-ubsan` and `tsan` require compatible SDKs.
 
 CFlow readiness fault injection requires `SALTS_BASE_SOURCE_ROOT` at the
-selected Base release. Configuration compares the source and release Git trees
-and rejects modified readiness headers. This explicitly approved test-only
-exception supplies private declarations; installed NativeIO owns all runtime
-state. Fake backends and contract fixtures belong to `cflow/tests/`.
+selected Base release. The test checks the source and release Git trees and
+rejects modified readiness headers. Installed NativeIO owns runtime state.
+Fake backends and contract fixtures live in `cflow/tests/`.
 
-With the environment loaded, Windows LLVM-MinGW full verification is:
+## Install and consume the SDK
 
-```sh
-cmake --fresh --preset native-release-user
-cmake --build --preset native-release-user
-ctest --preset native-release-user --output-on-failure --no-tests=error
-```
-
-Other native presets include `llvm-native-release-user`, `gcc-release-user`
-and `msvc-release-user`. Sanitizer presets require matching SDKs. Each module
-owns its tests and registration; there is no root test aggregator or nested
-consumer verification project.
-
-A product build needs only the Base SDK:
+For a Windows LLVM-MinGW x64 product SDK, point `SALTS_BASE_ROOT` to the
+matching Base SDK and run:
 
 ```sh
-cmake --fresh --preset llvm-mingw-x64-release-user
-cmake --build --preset llvm-mingw-x64-release-user
-cmake --build --preset install-llvm-mingw-x64-release-user
+slate install --preset release --platform windows-x64 --compiler llvm-mingw \
+  --components runtime,dev --prefix out/cmeta-sdk
 ```
 
-The install prefix defaults to `build/<preset>/stage`. This normal installation
-is the CMeta SDK consumed by salts-utils. Use `--fresh` after SDK version changes.
+The installation stages public headers, static libraries, and metadata in
+`share/slate/<target>/pkg.json` and `lib/pkgconfig/`. Slate 0.1.21 resolves
+static SDK dependencies within the install prefix. The archive therefore
+includes the selected SaltsBase headers, the libraries used by CMeta, the
+Base runtime, and the license files. Use one matching SDK prefix when a
+downstream build also imports SaltsBase directly so that the link and runtime
+paths refer to the same Base artifacts.
 
-```cmake
-find_package(CMeta CONFIG REQUIRED)
-target_link_libraries(my_host PRIVATE CMeta::ACE)
-target_link_libraries(my_provider PRIVATE CMeta::Provider)
+Set `CMETA_ROOT` to the extracted prefix. A downstream `slate.json` can import
+the ACE and provider packages directly:
+
+```json
+{
+  "env": ["CMETA_ROOT"],
+  "libraries": [
+    "${envPath:CMETA_ROOT}/share/slate/cmeta_ace/pkg.json",
+    "${envPath:CMETA_ROOT}/share/slate/cmeta_provider/pkg.json"
+  ]
+}
 ```
+
+Use `cmeta_ace` in the host target's `private.deps` and `cmeta_provider` in the
+provider target's `private.deps`. Consumers using `find_package(CMeta)` can
+pin the previous CMeta SDK and its matching SaltsBase release while migrating.
 
 Configurator and ServiceHost retain native ABI epoch 2.0, Provider contract v2
 and Configurator binding v2. Rebuild hosts, generated bindings and provider
@@ -192,15 +213,12 @@ Windows x64 and ARM64 use MSVC and LLVM-MinGW, Linux x64 and ARM64 use Clang and
 GCC, macOS ARM64 uses Clang, and Android x64 and ARM64 use the NDK. Linux x64
 also has a Clang TSan profile. ASan/UBSan presets remain available for explicit runs.
 
-`SALTS_CORE_REF` is a required immutable source commit for the test-only CNet
-SDK, whose normal product preset builds and installs the full configured
-graph before CMeta's native tests. This declared source-SDK input is not a
-fallback after a release restore failure. Production uses the released Base
-SDK exclusively; Base source supplies only the approved white-box test headers.
-All native jobs execute the complete CTest suite; Android jobs cross-build and
-install without claiming device tests. SDK TAR artifacts retain manifests and
-formal test diagnostics. This CI does not republish the historical NuGet tag;
-a new release requires a new immutable version and qualified artifacts.
+`SALTS_CORE_REF` pins the source commit for the CNet test SDK. CI verifies
+the release tag resolves to that commit and builds the complete CNet product
+graph with Slate before running the CMeta tests. Base source supplies the
+white-box test headers. Native jobs build and run the complete Slate test
+graph. Android jobs cross-build and install the product SDK. CI uploads the
+SDK TAR with its input manifest, plus Ninja and test diagnostics.
 
 ## Optional CNet policy adapter
 
@@ -242,7 +260,7 @@ tests cover descriptor inspection, error-return cleanup and exception unwind.
 ## Contributing
 
 Open an issue for bugs or design proposals. Keep pull requests focused and
-include reproduction steps and relevant CTest results. Follow
+include reproduction steps and relevant Slate test results. Follow
 [AGENTS.md](AGENTS.md), keep tests with their owning module, and update API
 documentation when behavior changes.
 

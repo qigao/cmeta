@@ -1,0 +1,55 @@
+{
+  "kind": "static",
+  "sources": {
+    "files": [
+      "src/tinymock_value.c",
+      "src/tinymock_history.c",
+      "src/tinymock_reflect.c",
+      "src/tinymock_actions.c",
+      "src/tinymock_return.c"
+    ]
+  },
+  "public": {
+    "includeDirs": [
+      "include"
+    ],
+    "deps": [
+      "salts_tinytest",
+      "cmeta_cmeta"
+    ]
+  },
+  "options": {
+    "symbolVisibility": "hidden",
+    "visibilityInlinesHidden": true
+  },
+  "name": "tinymock",
+  "include": [
+    "tests/module.json"
+  ],
+  "variants": [
+    {
+      "when": {"driver": "msvc"},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/saltscore_tinytest.lib", "to": "lib"}
+        ]
+      }
+    },
+    {
+      "when": {"driver": ["llvm-mingw", "clang", "gcc"]},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_tinytest.a", "to": "lib"}
+        ]
+      }
+    }
+  ],
+  "install": {
+    "headers": [
+      {
+        "from": "include/*.h",
+        "to": "include"
+      }
+    ]
+  }
+}

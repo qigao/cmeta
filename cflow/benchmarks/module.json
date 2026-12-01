@@ -1,0 +1,165 @@
+{
+  "targets": {
+    "cflow_direct_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_direct_benchmark.c",
+          "cflow_direct_benchmark_consume.c",
+          "cflow_range_benchmark.c",
+          "cflow_graph_path_benchmark.c",
+          "cflow_branching_views.c",
+          "cflow_branching_csr_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "cmeta_cstl",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "includeDirs": [
+          "../src"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cflow_parallel_reduce_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_parallel_reduce_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "includeDirs": [
+          "../src"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cflow_machine_hierarchy_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_machine_hierarchy_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cflow_reactive_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_reactive_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cflow_actor_mailbox_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_actor_mailbox_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 60,
+        "labels": [
+          "benchmark"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cflow_ace_throughput_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_ace_throughput_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {
+        "timeout": 600,
+        "labels": [
+          "benchmark"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    },
+    "cflow_control_path_benchmark": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cflow_control_path_benchmark.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cflow",
+          "salts_native_io",
+          "salts_core",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "when": {
+        "config": "benchmark"
+      },
+      "testOnly": true
+    }
+  }
+}

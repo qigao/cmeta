@@ -343,6 +343,7 @@ static stl_status list_from_common(
   if (list == NULL || list->impl != NULL) return STL_INVALID_ARGUMENT;
   if (count > element_limit) return STL_CAPACITY_EXCEEDED;
   if (count != 0u && elements == NULL) return STL_INVALID_ARGUMENT;
+  if (count != 0u && elem_size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
   status = element_type != NULL
                ? list_raw_init(&temporary, element_type, element_limit)
                : list_init_bytes(&temporary, elem_size, elem_align,

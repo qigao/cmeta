@@ -1,0 +1,54 @@
+{
+  "include": [
+    "tests/module.json"
+  ],
+  "targets": {
+    "cmeta_provider": {
+      "kind": "header_only",
+      "public": {
+        "includeDirs": [
+          "include"
+        ],
+        "deps": [
+          "cmeta_cmeta",
+          "cmeta_plugin_abi"
+        ]
+      },
+      "install": {
+        "headers": [
+          {
+            "from": "include",
+            "to": "include"
+          }
+        ]
+      }
+    },
+    "cmeta_ace": {
+      "kind": "static",
+      "sources": {
+        "files": [
+          "src/configurator.c",
+          "src/configurator_abi.c",
+          "src/service_host.c",
+          "src/service_host_runtime.c",
+          "src/service_host_abi.c"
+        ]
+      },
+      "public": {
+        "includeDirs": [
+          "include"
+        ],
+        "deps": [
+          "cmeta_provider"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin",
+          "salts_core"
+        ]
+      },
+      "install": {}
+    }
+  }
+}

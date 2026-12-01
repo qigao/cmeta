@@ -1,0 +1,94 @@
+{
+  "kind": "static",
+  "sources": {
+    "files": [
+      "src/abi.c",
+      "src/cmeta.c",
+      "src/component.c",
+      "src/container_type.c",
+      "src/core_data.c",
+      "src/data.c",
+      "src/declared_type.c",
+      "src/enum.c",
+      "src/fast_key.c",
+      "src/fingerprint.c",
+      "src/manifest_view.c",
+      "src/entry.c",
+      "src/function.c",
+      "src/fixed_array.c",
+      "src/interface.c",
+      "src/operation.c",
+      "src/object.c",
+      "src/infer.c",
+      "src/invokable.c",
+      "src/type_identity.c",
+      "src/vector.c"
+    ]
+  },
+  "public": {
+    "includeDirs": [
+      "include"
+    ],
+    "deps": [
+      "salts_core"
+    ]
+  },
+  "options": {
+    "symbolVisibility": "hidden",
+    "visibilityInlinesHidden": true
+  },
+  "name": "cmeta_cmeta",
+  "include": [
+    "tests/module.json",
+    "benchmarks/module.json"
+  ],
+  "variants": [
+    {
+      "when": {"driver": "msvc"},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/salts.lib", "to": "lib"}
+        ]
+      }
+    },
+    {
+      "when": {"driver": "llvm-mingw"},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a", "to": "lib"}
+        ]
+      }
+    },
+    {
+      "when": {"os": ["linux", "android"]},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so", "to": "lib"}
+        ]
+      }
+    },
+    {
+      "when": {"os": "macos"},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib", "to": "lib"}
+        ]
+      }
+    }
+  ],
+  "install": {
+    "headers": [
+      {
+        "from": "include",
+        "to": "include"
+      },
+      {"from": "${envPath:SALTS_BASE_ROOT}/include", "to": "include/salts-base"}
+    ],
+    "assets": [
+      {"from": "../LICENSE", "to": "share/licenses/CMeta"},
+      {"from": "../NOTICE", "to": "share/licenses/CMeta"},
+      {"from": "../THIRD_PARTY_NOTICES.md", "to": "share/licenses/CMeta"},
+      {"from": "${envPath:SALTS_BASE_ROOT}/share/licenses", "to": "share/licenses"}
+    ]
+  }
+}

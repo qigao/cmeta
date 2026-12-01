@@ -7,9 +7,9 @@ address-independent fingerprint。机制独占在既有 owner：Concurrency 管�
 Core 管理 bounded pool storage/lease，Platform 管理 thread affinity/TLS 与 C 原子 fast key，Plugin 管理模块与 lease。公开 header 的完整分类只维护在
 [HEADER_LAYERS.md](HEADER_LAYERS.md)。
 
-`CMeta::CMeta` 不链接上述 runtime，也不编译 fastpath 汇编；`meta.h` 不包含 optional
+`cmeta_cmeta` 不链接上述 runtime，也不编译 fastpath 汇编；`meta.h` 不包含 optional
 adapter 或 scope。Static-call/trace consumer 显式 include 对应 header 并链接
-`CMeta::CMeta` 和 `Salts::Platform`。Pool 链接 Core；Local 链接 Platform。
+`cmeta_cmeta` 和 `Salts::Platform`。Pool 链接 Core；Local 链接 Platform。
 选择既有 owner 加 metadata projection，避免创建第二套 allocator/并发/模块状态。
 
 兼容性（HIGH）：#957 要求删除错误归属的 spelling，不保留 forwarding alias。
@@ -57,12 +57,12 @@ fingerprint 前中后不变，以及资源关闭后 static metadata 仍可查询
 
 构建与验证统一复用仓库根目录 presets 与 `cmeta/tests` 正式测试目标，不维护独立的 installed-consumer 验证工程。C11 与 C++17 测试套件直接验证 canonical descriptor、Function ABI、manifest、fingerprint，以及 aggregate header 不隐式引入 runtime 依赖。
 
-配置根目录 preset 后执行正式构建与 CTest 验证（以 Windows MSVC 与 Linux LLVM 为例）：
+使用 Slate preset 执行正式构建与验证。Windows MSVC 示例：
 
 ```powershell
-cmake --preset msvc-release-user
-cmake --build --preset msvc-release-user
-ctest --preset msvc-release-user -R "^cmeta_" --output-on-failure
+slate build --preset tests-msvc --compiler msvc
+slate test --preset tests-msvc --compiler msvc --filter cmeta_
 ```
 
-Linux 环境对应使用 `llvm-native-release-user`、`gcc-release-user` 或 sanitizer presets（`llvm-native-asan-ubsan-user`、`llvm-native-tsan-user`）。回滚须成套恢复调用点与 owner，不保留两套 namespace/ownership 同时运行；此次变化不迁移运行期数据、不引入外部依赖。
+Linux 使用 `tests` 配合 `--compiler clang` 或 `--compiler gcc`。Clang sanitizer 使用
+`asan-ubsan` 或 `tsan`，并选择对应的 SDK。回滚须成套恢复调用点与 owner。

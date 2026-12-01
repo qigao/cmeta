@@ -12,7 +12,8 @@ static bool tinymock_cmeta_return_function_ok(
          function->return_type &&
          function->return_type->kind != CMETA_T_VOID &&
          (!state->function ||
-          tinymock_cmeta_function_equal(state->function, function));
+          tinymock_cmeta_function_storage_compatible(
+              state->function, function));
 }
 
 static bool tinymock_cmeta_return_semantics_supported(
@@ -64,7 +65,8 @@ bool tinymock_cmeta_return_set(
     return false;
   tinymock_cmeta_return_clear(state);
   state->value = prepared;
-  state->function = function;
+  if (!state->function)
+    state->function = function;
   state->enabled = true;
   return true;
 }
@@ -91,7 +93,8 @@ bool tinymock_cmeta_return_write(
     void *destination) {
   if (!destination || !tinymock_cmeta_return_enabled(state) ||
       !tinymock_cmeta_return_function_ok(state, function) ||
-      !cmeta_type_equal(state->value.type, function->return_type))
+      !tinymock_cmeta_storage_type_compatible(
+          state->value.type, function->return_type))
     return false;
 
   return tinymock_cmeta_return_write_admitted(state, destination);
@@ -109,7 +112,10 @@ bool tinymock_cmeta_return_set_object(tinymock_cmeta_return *state,
       !value || !value->address || !value->has_object_pointer_identity ||
       !cmeta_object_ref_valid(object) || object == &state->object ||
       value->object_pointer_identity != object->object || !object->object ||
-      !cmeta_type_equal(abi->function->return_type->pointee, object->data->storage_type) ||
+      !tinymock_cmeta_storage_type_compatible(
+          abi->function->return_type->pointee, object->data->storage_type) ||
+      !tinymock_cmeta_pointer_aligned(
+          object->object, object->data->storage_type) ||
       cmeta_result_cleanup_classify(abi->function->result_flags, &cleanup) != CMETA_OK)
     return false;
   if ((cleanup == CMETA_RESULT_CLEANUP_DESTROY && object->lifetime != CMETA_OBJECT_LIFETIME_OWNED) ||
@@ -128,7 +134,8 @@ bool tinymock_cmeta_return_set_object(tinymock_cmeta_return *state,
     }
   }
   tinymock_cmeta_return_clear(state);
-  state->function = abi->function;
+  if (!state->function)
+    state->function = abi->function;
   state->value = prepared;
   state->object = owner;
   state->enabled = true;
@@ -138,7 +145,8 @@ bool tinymock_cmeta_return_set_object(tinymock_cmeta_return *state,
 }
 
 bool tinymock_cmeta_return_write_admitted(tinymock_cmeta_return *state, void *destination) {
-  if (!destination || !tinymock_cmeta_return_enabled(state) || !state->function ||
+  if (!tinymock_cmeta_return_enabled(state) || !state->function ||
+      !tinymock_cmeta_pointer_aligned(destination, state->value.type) ||
       destination == state->value.data) return false;
   if (state->value.lifecycle.ops) {
     if (cmeta_lifecycle_init(&state->value.lifecycle, destination) != CMETA_OK) return false;
@@ -170,10 +178,12 @@ bool tinymock_cmeta_return_take_data(tinymock_cmeta_return *state,
   if (!binding || !binding->ops || !source ||
       !tinymock_cmeta_return_function_ok(state, function) ||
       (function->result_flags & CMETA_RESULT_CLASS_MASK) != CMETA_RESULT_VALUE ||
-      !cmeta_type_equal(binding->ops->storage_type, function->return_type) ||
+      !tinymock_cmeta_storage_type_compatible(
+          binding->ops->storage_type, function->return_type) ||
       !tinymock_cmeta_value_take_data(&prepared, binding, source)) return false;
   tinymock_cmeta_return_clear(state);
-  state->function = function;
+  if (!state->function)
+    state->function = function;
   state->value = prepared;
   state->enabled = true;
   return true;

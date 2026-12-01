@@ -60,9 +60,9 @@ static inline bool cstl_tinytest_range_value_compatible(const cmeta_range *range
     if (!cstl_tinytest_ordered_range_comparable(&actual_range) ||                                 \
         !cstl_tinytest_ordered_range_comparable(&expected_range) ||                               \
         !cstl_tinytest_range_value_compatible(&actual_range, CMETA_TYPEOF(type), sizeof(type),   \
-                                               _Alignof(type)) ||                                   \
+                                               CMETA_ALIGNOF(type)) ||                            \
         !cstl_tinytest_range_value_compatible(&expected_range, CMETA_TYPEOF(type), sizeof(type), \
-                                               _Alignof(type)) ||                                   \
+                                               CMETA_ALIGNOF(type)) ||                            \
         !cmeta_type_equal(actual_range.element_type, expected_range.element_type) ||              \
         cmeta_range_size(&actual_range) != cmeta_range_size(&expected_range))                     \
       return false;                                                                                 \
@@ -117,13 +117,13 @@ static inline bool cstl_tinytest_range_value_compatible(const cmeta_range *range
         !cstl_tinytest_ordered_range_comparable(&actual_values) ||                                \
         !cstl_tinytest_ordered_range_comparable(&expected_values) ||                              \
         !cstl_tinytest_range_value_compatible(&actual_keys, CMETA_TYPEOF(key_type),               \
-                                               sizeof(key_type), _Alignof(key_type)) ||             \
+                                               sizeof(key_type), CMETA_ALIGNOF(key_type)) ||      \
         !cstl_tinytest_range_value_compatible(&expected_keys, CMETA_TYPEOF(key_type),             \
-                                               sizeof(key_type), _Alignof(key_type)) ||             \
+                                               sizeof(key_type), CMETA_ALIGNOF(key_type)) ||      \
         !cstl_tinytest_range_value_compatible(&actual_values, CMETA_TYPEOF(value_type),           \
-                                               sizeof(value_type), _Alignof(value_type)) ||         \
+                                               sizeof(value_type), CMETA_ALIGNOF(value_type)) ||  \
         !cstl_tinytest_range_value_compatible(&expected_values, CMETA_TYPEOF(value_type),         \
-                                               sizeof(value_type), _Alignof(value_type)) ||         \
+                                               sizeof(value_type), CMETA_ALIGNOF(value_type)) ||  \
         !cmeta_type_equal(actual_keys.element_type, expected_keys.element_type) ||                \
         !cmeta_type_equal(actual_values.element_type, expected_values.element_type) ||            \
         cmeta_range_size(&actual_keys) != cmeta_range_size(&actual_values) ||                     \

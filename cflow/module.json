@@ -1,0 +1,181 @@
+{
+  "kind": "static",
+  "sources": {
+    "files": [
+      "src/admission.c",
+      "src/adapters.c",
+      "src/actor.c",
+      "src/backend.c",
+      "src/certificate.c",
+      "src/clock.c",
+      "src/coord.c",
+      "src/direct.c",
+      "src/dense_successor_index.c",
+      "src/effect.c",
+      "src/event.c",
+      "src/executor.c",
+      "src/executor_owner.c",
+      "src/function_projection.c",
+      "src/graph.c",
+      "src/interfaces.c",
+      "src/io_actor.c",
+      "src/io_native_adapter.c",
+      "src/io_native_sharded_adapter.c",
+      "src/io_publisher.c",
+      "src/io_file.c",
+      "src/io_pipe.c",
+      "src/io_native.c",
+      "src/lower.c",
+      "src/machine.c",
+      "src/machine_hierarchy.c",
+      "src/machine_instance.c",
+      "src/opt.c",
+      "src/plan_compile.c",
+      "src/plan_exec.c",
+      "src/plan_parallel_reduce.c",
+      "src/property.c",
+      "src/readiness.c",
+      "src/relation_exec.c",
+      "src/subscription.c",
+      "src/scheduler.c",
+      "src/scheduler_owner.c",
+      "src/scheduler_worker.c",
+      "src/publishers.c",
+      "src/statechart.c",
+      "src/statechart_hierarchy_adapter.c",
+      "src/statechart_instance.c",
+      "src/status.c",
+      "src/stream.c",
+      "src/stream_execution.c",
+      "src/subflow.c",
+      "src/temporal.c",
+      "src/time.c",
+      "src/timer_queue.c",
+      "src/timer_event.c",
+      "src/verify.c"
+    ]
+  },
+  "public": {
+    "includeDirs": [
+      "include"
+    ],
+    "deps": [
+      "cmeta_cmeta",
+      "salts_native_io",
+      "salts_core"
+    ]
+  },
+  "private": {
+    "includeDirs": ["src"]
+  },
+  "options": {
+    "symbolVisibility": "hidden",
+    "visibilityInlinesHidden": true
+  },
+  "name": "cmeta_cflow",
+  "include": [
+    "tests/module.json",
+    "benchmarks/module.json",
+    "examples/module.json"
+  ],
+  "variants": [
+    {
+      "when": {"driver": "msvc"},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/native_io.lib", "to": "lib"},
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/coroutine.lib", "to": "lib"}
+        ]
+      }
+    },
+    {
+      "when": {"driver": ["llvm-mingw", "clang", "gcc"]},
+      "install": {
+        "headers": [
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a", "to": "lib"},
+          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a", "to": "lib"}
+        ]
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "sources": {
+        "files": [
+          "src/io_native_iocp.c"
+        ]
+      },
+      "private": {
+        "defines": {
+          "CFLOW_HAS_NATIVE_IOCP": "1"
+        },
+        "libs": [
+          "ws2_32"
+        ]
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "macos",
+          "android"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/io_native_readiness.c"
+        ]
+      },
+      "private": {
+        "defines": {
+          "CFLOW_HAS_NATIVE_POLL": "1"
+        }
+      }
+    },
+    {
+      "when": {
+        "os": "macos"
+      },
+      "sources": {
+        "files": [
+          "src/io_native_darwin_aio.c"
+        ]
+      },
+      "private": {
+        "defines": {
+          "CFLOW_HAS_NATIVE_KQUEUE": "1",
+          "CFLOW_HAS_NATIVE_DARWIN_AIO": "1"
+        }
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "android"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/io_native_io_uring.c"
+        ]
+      },
+      "private": {
+        "defines": {
+          "CFLOW_HAS_NATIVE_IO_URING": "1",
+          "CFLOW_HAS_NATIVE_EPOLL": "1"
+        }
+      }
+    }
+  ],
+  "install": {
+    "headers": [
+      {
+        "from": "include",
+        "to": "include"
+      }
+    ]
+  }
+}

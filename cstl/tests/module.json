@@ -1,0 +1,281 @@
+{
+  "forEach": [
+    {
+      "files": [
+        "cstl_header_test.c",
+        "cstl_header_cpp_test.cpp",
+        "cstl_tinytest_test.c",
+        "cstl_stack_type_collision_test.c",
+        "cstl_generic_identity_test.c",
+        "cstl_construction_binding_test.c",
+        "cstl_sequence_test.c",
+        "cstl_ownership_test.c",
+        "cstl_hash_test.c",
+        "cstl_typed_test.c",
+        "cstl_tree_test.c",
+        "cstl_rbtree_test.c",
+        "cstl_entry_test.c",
+        "cstl_sort_test.c",
+        "cstl_vec_alloc_test.c",
+        "cstl_vec_alloc_cpp_test.cpp",
+        "cstl_byte_buffer_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cstl",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    },
+    {
+      "files": [
+        "cstl_header_typed_test.c",
+        "cstl_header_typed_cpp_test.cpp"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cstl",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ]
+        },
+        "test": {},
+        "variants": [
+          {
+            "when": {
+              "driver": [
+                "clang",
+                "gcc",
+                "llvm-mingw"
+              ]
+            },
+            "private": {
+              "flags": [
+                "-Werror=missing-field-initializers"
+              ]
+            }
+          }
+        ],
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    },
+    {
+      "files": [
+        "cstl_imported_metadata_test.c",
+        "cstl_imported_metadata_cpp_test.cpp"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cstl_imported_metadata_fixture",
+            "cmeta_cstl",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    },
+    {
+      "files": [
+        "cstl_stream_test.c",
+        "cstl_stream_cpp_test.cpp",
+        "cstl_managed_stream_test.c"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "cmeta_cstl_stream",
+            "salts_tinytest",
+            "cmeta_executable_link_options"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    }
+  ],
+  "targets": {
+    "cstl_typed_decl_cpp_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cstl_typed_decl_c.c",
+          "cstl_typed_decl_cpp.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "salts_tinytest",
+          "cmeta_cstl",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "private": {
+            "flags": [
+              "-Werror=missing-field-initializers"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cstl_imported_metadata_fixture": {
+      "kind": "shared",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "cstl_imported_metadata_fixture.c"
+        ]
+      },
+      "private": {
+        "defines": {
+          "CSTL_METADATA_PRODUCER": null
+        }
+      },
+      "public": {
+        "deps": [
+          "salts_core",
+          "cmeta_cstl"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cstl_list_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cstl_list_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cstl",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "private": {
+            "flags": [
+              "-Werror=misleading-indentation"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cstl_map_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "cstl_map_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_cstl",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "private": {
+            "flags": [
+              "-Werror=misleading-indentation",
+              "-Werror=missing-field-initializers"
+            ]
+          }
+        }
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    }
+  }
+}

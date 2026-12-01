@@ -13,6 +13,26 @@ bool tinymock_cmeta_function_equal(
   return cmeta_function_desc_equal(left, right);
 }
 
+bool tinymock_cmeta_function_storage_compatible(
+    const cmeta_function_desc *left,
+    const cmeta_function_desc *right) {
+  size_t index;
+
+  if (!cmeta_function_desc_equal(left, right))
+    return false;
+  if (left->return_type->kind != CMETA_T_VOID &&
+      !tinymock_cmeta_storage_type_compatible(
+          left->return_type, right->return_type))
+    return false;
+
+  for (index = 0u; index < left->param_count; ++index) {
+    if (!tinymock_cmeta_storage_type_compatible(
+            left->params[index].type, right->params[index].type))
+      return false;
+  }
+  return true;
+}
+
 static bool tinymock_cmeta_history_copy_arg(
     tinymock_cmeta_value *value,
     const cmeta_type_desc *type,
@@ -61,31 +81,16 @@ void tinymock_cmeta_history_reset(tinymock_cmeta_history *history,
   tinymock_cmeta_history_init(history, function);
 }
 
-bool tinymock_cmeta_history_record(
+static bool tinymock_cmeta_history_record_with_function(
     tinymock_cmeta_history *history,
     const cmeta_function_desc *function,
     size_t argc,
     const tinymock_cmeta_arg_view *args) {
-  if (!history || !function || !cmeta_function_desc_valid(function) ||
-      argc != function->param_count || argc > TINYMOCk_MAX_ARGS ||
-      (argc != 0u && !args))
-    return false;
-
-  if (history->function &&
-      !tinymock_cmeta_function_equal(history->function, function))
-    return false;
-  history->function = function;
-
-  return tinymock_cmeta_history_record_admitted(history, argc, args);
-}
-
-bool tinymock_cmeta_history_record_admitted(tinymock_cmeta_history *history,
-    size_t argc, const tinymock_cmeta_arg_view *args) {
   tinymock_cmeta_recorded_call *call;
-  const cmeta_function_desc *function;
   size_t index;
-  if (!history || !(function = history->function) || argc != function->param_count ||
-      argc > TINYMOCk_MAX_ARGS || (argc && !args) || history->call_count == SIZE_MAX)
+  if (!history || !function || argc != function->param_count ||
+      argc > TINYMOCk_MAX_ARGS || (argc && !args) ||
+      history->call_count == SIZE_MAX)
     return false;
 
   if (history->call_count >= TINYMOCk_MAX_CALLS) {
@@ -108,6 +113,39 @@ bool tinymock_cmeta_history_record_admitted(tinymock_cmeta_history *history,
 
   ++history->call_count;
   return true;
+}
+
+bool tinymock_cmeta_history_record(
+    tinymock_cmeta_history *history,
+    const cmeta_function_desc *function,
+    size_t argc,
+    const tinymock_cmeta_arg_view *args) {
+  const cmeta_function_desc *active;
+
+  if (!history || !function || !cmeta_function_desc_valid(function) ||
+      argc != function->param_count || argc > TINYMOCk_MAX_ARGS ||
+      (argc != 0u && !args))
+    return false;
+
+  if (history->function &&
+      !tinymock_cmeta_function_storage_compatible(history->function, function))
+    return false;
+
+  active = history->function ? history->function : function;
+  if (!tinymock_cmeta_history_record_with_function(history, active, argc, args))
+    return false;
+
+  if (!history->function)
+    history->function = function;
+  return true;
+}
+
+bool tinymock_cmeta_history_record_admitted(tinymock_cmeta_history *history,
+    size_t argc, const tinymock_cmeta_arg_view *args) {
+  if (!history || !history->function)
+    return false;
+  return tinymock_cmeta_history_record_with_function(
+      history, history->function, argc, args);
 }
 
 size_t tinymock_cmeta_history_call_count(const tinymock_cmeta_history *history) {
@@ -183,7 +221,8 @@ bool tinymock_cmeta_history_arg_equal_typed(
 
   snapshot = &history->calls[call_index].args[param_index];
   if (!snapshot->constructed || !snapshot->type || !snapshot->data ||
-      snapshot->type->kind == CMETA_T_POINTER)
+      snapshot->type->kind == CMETA_T_POINTER ||
+      !tinymock_cmeta_pointer_aligned(expected, snapshot->type))
     return false;
 
   traits = snapshot->type->traits;

@@ -41,6 +41,14 @@ typedef struct tinymock_cmeta_arg_view {
 void tinymock_cmeta_value_init(tinymock_cmeta_value *value);
 void tinymock_cmeta_value_reset(tinymock_cmeta_value *value);
 
+bool tinymock_cmeta_storage_type_compatible(
+    const cmeta_type_desc *left,
+    const cmeta_type_desc *right);
+
+bool tinymock_cmeta_pointer_aligned(
+    const void *pointer,
+    const cmeta_type_desc *type);
+
 bool tinymock_cmeta_value_copy(
     tinymock_cmeta_value *value,
     const cmeta_type_desc *type,

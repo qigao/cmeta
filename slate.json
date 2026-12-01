@@ -1,0 +1,109 @@
+{
+  "version": "0.1.12",
+  "include": [
+    "slates/Platforms.json"
+  ],
+  "moduleFiles": [
+    "slates/Sdks.json",
+    "slates/LinkOptions.json"
+  ],
+  "modules": [
+    "cmeta",
+    "tinymock",
+    "plugin",
+    "ace",
+    "cflow",
+    "cstl"
+  ],
+  "env": [
+    "VSDEVCMD_BAT",
+    "SALTS_BASE_ROOT",
+    "SALTS_BASE_VERSION",
+    "SALTS_BASE_SOURCE_ROOT",
+    "SALTSCORE_ROOT"
+  ],
+  "defaultPreset": "release",
+  "tools": {
+    "python": {
+      "program": "python3",
+      "variants": [{ "when": { "os": "windows" }, "program": "python" }]
+    }
+  },
+  "presets": {
+    "release": {
+      "cStd": "c11",
+      "cxxStd": "c++17",
+      "config": "release",
+      "tests": false,
+      "options": {
+        "optimization": "speed",
+        "debugInfo": "none",
+        "warnings": "strict"
+      },
+      "defines": {
+        "NDEBUG": null
+      }
+    },
+    "tests": {
+      "inherits": "release",
+      "tests": true,
+      "options": {
+        "cFlags": ["-isystem", "${envPath:SALTS_BASE_ROOT}/include"],
+        "cxxFlags": ["-isystem", "${envPath:SALTS_BASE_ROOT}/include"]
+      }
+    },
+    "benchmarks": {
+      "inherits": "release",
+      "tests": true,
+      "config": "benchmark"
+    },
+    "examples": {
+      "inherits": "release",
+      "tests": true,
+      "config": "examples"
+    },
+    "asan-ubsan": {
+      "inherits": "tests",
+      "config": "asan-ubsan",
+      "flags": ["-fno-omit-frame-pointer"],
+      "options": { "debugInfo": "minimal", "sanitizers": "address,undefined" }
+    },
+    "tsan": {
+      "inherits": "tests",
+      "config": "tsan",
+      "flags": ["-fno-omit-frame-pointer"],
+      "options": {
+        "debugInfo": "minimal",
+        "sanitizers": "thread"
+      }
+    },
+    "release-msvc": {
+      "inherits": "release",
+      "vsDevCmd": "${envPath:VSDEVCMD_BAT}",
+      "options": {
+        "cFlags": [
+          "/experimental:c11atomics"
+        ],
+        "runtimeLib": "dynamic"
+      }
+    },
+    "tests-msvc": {
+      "inherits": "release-msvc",
+      "tests": true
+    },
+    "tests-msvc-arm64": {
+      "inherits": "tests-msvc",
+      "targetPlatform": "windows-arm64",
+      "toolchain": "msvc-arm64",
+      "options": {"optimization": "none"}
+    },
+    "benchmarks-msvc": {
+      "inherits": "tests-msvc",
+      "config": "benchmark"
+    },
+    "examples-msvc": {
+      "inherits": "tests-msvc",
+      "config": "examples"
+    }
+  }
+}

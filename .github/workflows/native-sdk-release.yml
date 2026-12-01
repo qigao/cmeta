@@ -27,6 +27,7 @@ concurrency:
   group: cmeta-sdk-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
+  SLATE_VERSION: '0.1.21'
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
   SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.22' }}
@@ -63,6 +64,15 @@ jobs:
           $archive = [IO.Path]::GetFullPath('build/ci-inputs/infrastructure.tar')
           git -C $env:VCPKG_CACHE_REPOSITORY_ROOT archive --format=tar HEAD --output $archive
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Download and verify Slate for all runner platforms
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=build/ci-inputs/slate
+          mkdir -p "$dir"
+          gh release download "v$SLATE_VERSION" --repo qigao/slates-build --dir "$dir" \
+            --pattern SHA256SUMS --pattern "slate-$SLATE_VERSION-*.zip" --pattern "slate-$SLATE_VERSION-*.tar.gz"
+          (cd "$dir" && sha256sum --check --strict SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: cmeta-shared-inputs-${{ github.run_id }}-${{ github.run_attempt }}
@@ -85,10 +95,11 @@ jobs:
       VCPKG_CACHE_REPOSITORY_ROOT: ${{ github.workspace }}/build/ci-infrastructure/vcpkg-cache
       QIGAO_PREPARED_INPUTS: ${{ github.workspace }}/build/ci-inputs
       SALTS_BASE_SOURCE_ROOT: ${{ github.workspace }}/build/upstream/base
-      VCPKG_TARGET_TRIPLET: ${{ matrix.triplet }}
+      SDK_PROFILE: ${{ matrix.sdk }}
       CI_PRESET: ${{ matrix.preset }}
-      ANDROID_ABI: ${{ matrix.android_abi }}
-      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      SLATE_PLATFORM: ${{ matrix.platform }}
+      SLATE_COMPILER: ${{ matrix.compiler }}
+      RUN_NATIVE_TESTS: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,7 +114,7 @@ jobs:
         if: matrix.test
         with:
           repository: qigao/salts-cnet
-          ref: ${{ env.SALTS_CORE_REF }}
+          ref: v${{ env.SALTS_CORE_VERSION }}
           path: build/upstream/core
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -120,12 +131,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python .github/ci/sdk-inputs.py restore --profile '${{ matrix.sdk }}'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install the verified Slate CLI
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $rid = "$($env:RUNNER_OS.ToLowerInvariant())-$($env:RUNNER_ARCH.ToLowerInvariant())"
+          $ext = if ($IsWindows) { 'zip' } else { 'tar.gz' }
+          $name = "slate-$env:SLATE_VERSION-$rid"
+          $inputs = "$env:QIGAO_PREPARED_INPUTS/slate"
+          $archive = "$inputs/$name.$ext"
+          $entries = @(Get-Content -LiteralPath "$inputs/SHA256SUMS" |
+            Where-Object { ($_ -split '\s+', 2)[1].TrimStart('*') -ceq "$name.$ext" })
+          if ($entries.Count -ne 1 -or
+              (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine ($entries[0] -split '\s+')[0]) {
+            throw "Slate archive digest mismatch for $name.$ext"
+          }
+          $tools = (New-Item -ItemType Directory -Path build/tools/slate).FullName
+          tar xf $archive -C $tools
+          $bin = Join-Path $tools "$name/bin"
+          $exe = if ($IsWindows) { 'slate.exe' } else { 'slate' }
+          & (Join-Path $bin $exe) --version
+          $bin >> $env:GITHUB_PATH
       - uses: ./build/ci-infrastructure/vcpkg-cache/.github/actions/setup-llvm-mingw
         if: startsWith(matrix.sdk, 'windows-llvm-mingw-')
         with:
           target: ${{ matrix.sdk == 'windows-llvm-mingw-arm64' && 'arm64' || 'x64' }}
       - name: Locate Visual Studio developer environment
-        if: runner.os == 'Windows'
+        if: matrix.compiler == 'msvc'
         run: |
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $arch = $env:RUNNER_ARCH.ToLowerInvariant()
@@ -133,51 +165,68 @@ jobs:
           $root = & $vswhere -latest -products '*' -requires "Microsoft.VisualStudio.Component.VC.Tools.$tools" -property installationPath
           if ($LASTEXITCODE -ne 0 -or !$root) { throw 'Visual Studio C++ tools are required' }
           "VSDEVCMD_BAT=$root/Common7/Tools/VsDevCmd.bat" >> $env:GITHUB_ENV
-          "VSDEVCMD_ARCH=$arch" >> $env:GITHUB_ENV
+      - name: Install Ninja and pkgconf on Windows
+        if: runner.os == 'Windows'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            choco install ninja --yes --no-progress
+          }
+          $version = '3.0.10'
+          choco install pkgconf --version $version --yes --no-progress
+          $pkgconf = Join-Path $env:ProgramFiles "pkgconf-$version"
+          & (Join-Path $pkgconf 'pkgconf.exe') --version
+          $pkgconf >> $env:GITHUB_PATH
       - name: Install Linux system development dependencies
-        if: startsWith(matrix.sdk, 'linux-')
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends pkg-config libpipewire-0.3-dev libx11-dev libxext-dev
+          sudo apt-get install --yes --no-install-recommends ninja-build pkgconf libpipewire-0.3-dev libx11-dev libxext-dev
+      - name: Install Ninja and pkgconf on macOS
+        if: runner.os == 'macOS'
+        run: brew install ninja pkgconf
+      - name: Select the Android NDK toolchain
+        if: startsWith(matrix.platform, 'android-')
+        run: '"ANDROID_NDK_TOOLCHAIN_DIR=$env:ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64" >> $env:GITHUB_ENV'
       - name: Build the explicit source-selected CNet test SDK
         if: matrix.test
-        run: .github/ci/build-core-sdk.ps1 -Preset $env:CI_PRESET
-      - name: Configure complete CMeta graph
+        run: .github/ci/build-cnet-sdk.ps1
+      - name: Build, test and archive CMeta with Slate
         run: |
-          if ($IsWindows) { & ./cmake/WithVs.cmd cmake --preset $env:CI_PRESET }
-          else { cmake --preset $env:CI_PRESET }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build complete graph
-        run: |
-          if ($IsWindows) { & ./cmake/WithVs.cmd cmake --build --preset $env:CI_PRESET }
-          else { cmake --build --preset $env:CI_PRESET }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Run formal native CTests
-        if: matrix.test
-        run: |
-          $report = [IO.Path]::GetFullPath("build/$env:CI_PRESET/ctest.xml")
-          $options = @('--preset', $env:CI_PRESET, '--output-on-failure', '--no-tests=error', '--output-junit', $report)
-          if ($IsWindows) { & ./cmake/WithVs.cmd ctest @options }
-          else { ctest @options }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Install and archive SDK
-        run: |
-          cmake --install "build/$env:CI_PRESET"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          @{schema=1; source=$env:GITHUB_SHA; profile='${{ matrix.sdk }}';
-            preset=$env:CI_PRESET; base_version=$env:SALTS_BASE_VERSION;
-            base=(Get-Content "$env:SALTS_BASE_ROOT/sdk-restore-receipt.json" -Raw | ConvertFrom-Json);
-            core_test_ref=$env:SALTS_CORE_REF; native_tests='${{ matrix.test }}'} |
-            ConvertTo-Json -Depth 5 | Set-Content "build/$env:CI_PRESET/stage/cmeta-sdk-manifest.json" -Encoding utf8
-          $archive = [IO.Path]::GetFullPath("build/$env:CI_PRESET/cmeta-sdk.tar")
-          tar cf $archive -C "build/$env:CI_PRESET/stage" .
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $output = "build/$env:SDK_PROFILE"
+          $stage = "$output/stage"
+          New-Item -ItemType Directory -Path $output | Out-Null
+          $selectors = @('--preset', $env:CI_PRESET, '--platform', $env:SLATE_PLATFORM,
+            '--compiler', $env:SLATE_COMPILER, '--build-dir', "$output/slate")
+          slate doctor @selectors
+          slate build @selectors
+          if ($env:RUN_NATIVE_TESTS -eq 'true') {
+            slate test @selectors | Tee-Object -FilePath "$output/slate-tests.log"
+          }
+          slate install @selectors --components runtime,dev --prefix $stage
+          @{
+            schema = 1
+            source = $env:GITHUB_SHA
+            profile = $env:SDK_PROFILE
+            preset = $env:CI_PRESET
+            platform = $env:SLATE_PLATFORM
+            compiler = $env:SLATE_COMPILER
+            base_version = $env:SALTS_BASE_VERSION
+            base = (Get-Content -LiteralPath "$env:SALTS_BASE_ROOT/sdk-restore-receipt.json" -Raw | ConvertFrom-Json)
+            core_test_ref = $env:SALTS_CORE_REF
+            native_tests = $env:RUN_NATIVE_TESTS
+          } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$stage/cmeta-sdk-manifest.json" -Encoding utf8
+          $entries = @(Get-ChildItem -LiteralPath $stage -Force -Name | Sort-Object)
+          slate fs pack -C $stage "$output/cmeta-sdk.tar" @entries
       - uses: actions/upload-artifact@v4
         with:
           name: cmeta-sdk-${{ matrix.sdk }}-${{ github.sha }}
-          path: build/${{ matrix.preset }}/cmeta-sdk.tar
+          path: build/${{ matrix.sdk }}/cmeta-sdk.tar
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
@@ -185,10 +234,10 @@ jobs:
         with:
           name: cmeta-diagnostics-${{ matrix.sdk }}-${{ github.sha }}
           path: |
-            build/${{ matrix.preset }}/CMakeCache.txt
-            build/${{ matrix.preset }}/ctest.xml
-            build/${{ matrix.preset }}/Testing/Temporary
-            build/upstream/core/build/${{ matrix.preset }}/CMakeFiles/CMakeConfigureLog.yaml
+            build/${{ matrix.sdk }}/slate/build.ninja
+            build/${{ matrix.sdk }}/slate/compile_commands.json
+            build/${{ matrix.sdk }}/slate-tests.log
+            build/upstream/core/build/slate-ci/compile_commands.json
           if-no-files-found: warn
   result:
     name: CMeta CI result

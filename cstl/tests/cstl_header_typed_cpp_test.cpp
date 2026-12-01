@@ -1,4 +1,5 @@
-#include <cstl/typed.h>
+#include <cstl.h>
+#include <cstl/tinytest.h>
 #include "tinytest.hpp"
 
 #include <cstring>
@@ -76,5 +77,27 @@ spec("CSTL typed C++ public header") {
     check_true(payload.index.cmeta.descriptor == &stl_map_container_desc);
     check_true(payload.index.key_type == &cmeta_type_int);
     check_true(payload.index.value_type == &cmeta_type_long);
+  }
+
+  it("supports *Of(...) and declaration initializers cleanly in strict C++17") {
+    Vec(int, vec);
+    BPlusTree(int, long, tree);
+    hash_set_t set = HashSetOf(int);
+    const int key = 9;
+    const long val = 27L;
+
+    check_equal(vec_reserve(&vec, 2u), STL_OK);
+    check_equal(vec_push(&vec, &key), STL_OK);
+    check_equal(*static_cast<const int *>(vec_at_const(&vec, 0u)), 9);
+    vec_destroy(&vec);
+
+    check_equal(bplus_tree_init(&tree, 2u), STL_OK);
+    check_equal(bplus_tree_put(&tree, &key, &val), STL_OK);
+    check_equal(*static_cast<const int *>(bplus_tree_key_at(&tree, 0u)), 9);
+    bplus_tree_destroy(&tree);
+
+    check_equal(hash_set_from_array(&set, &key, 1u, 2u), STL_OK);
+    check_true(set.cmeta.descriptor == &stl_hash_set_container_desc);
+    hash_set_destroy(&set);
   }
 }

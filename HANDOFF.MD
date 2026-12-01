@@ -64,3 +64,51 @@
 - Pass CTest regexes without shell metacharacters through WithVs.cmd; its %*
   forwarding leaves unquoted pipes to cmd parsing. -R cflow_io_ selects the
   seven formal adjacent tests without introducing a separate validation target.
+# Slate 0.1.20 迁移验证
+
+- Windows x64 使用已配置的 SaltsBase 0.1.8 与对应 ABI 的 CNet 测试 SDK。
+  `ctest --test-dir build/cmake-slate-baseline --show-only=json-v1` 和
+  `slate test --preset tests-msvc --compiler msvc --list` 的 122 个名称逐项一致。
+  MSVC 的 `tests-msvc` 与 LLVM-MinGW 的 `tests` 各通过 122 项测试。
+- `slate install --preset release-msvc --compiler msvc --components dev` 安装的
+  163 个头文件及静态库路径与现有 CMake 安装树一致。Windows ARM64 使用
+  SaltsBase 0.1.11 与 LLVM-MinGW 完成交叉构建，七个静态库均含 ARM64 对象。
+- MSVC `benchmarks-msvc` 构建了 11 个 benchmark，6 个已注册的 benchmark
+  全部通过。`examples-msvc` 的 3 个示例全部通过。
+- Slate 的链接遍历在共享库边界停止。CSTL 跨 DLL 元数据测试直接依赖
+  `cmeta_cstl`，从而分别向测试进程与 fixture DLL 链入所需的静态实现。
+  Windows 插件搜索测试使用独立应用目录，使注册目录用例确实依赖
+  `AddDllDirectory`。GNU 驱动对外部 Base 头文件沿用 CMake 的 `-isystem`
+  语义，项目自己的严格诊断仍适用。
+- Slate 0.1.20 的 `exportTarget` 要求静态库的依赖文件映射到同一安装树。
+  正式 SDK 继续由原发布流程维护独立 SaltsBase 依赖和 `CMeta::` 目标。
+- CMeta 通过 `slates/LinkOptions.json` 中的 `cmeta_executable_link_options`
+  集中维护原 CMake preset 的 MSVC 可执行文件 `/guard:cf` 链接参数。
+  可执行目标用 `private.deps` 引入该配置，链接命令由 Slate 内置模板生成。
+  对比 `release-msvc`、`tests-msvc`、`benchmarks-msvc` 和 `examples-msvc`
+  生成的参数，136 条可执行文件链接命令保留该参数，40 条库命令一致。
+  Slate 0.1.20 的 MSVC 测试、benchmark 和示例分别通过 122、6 和 3 项，
+  LLVM-MinGW 的 `tests` 构建图没有 `/guard:cf`。
+
+## 2026-12-01 Slate SDK 与 CI 迁移
+
+- Slate 0.1.21 在安装 `dev` 组件时解析静态库的完整链接依赖。
+  遇到 `SDK export has no install mapping` 时，为 CMeta 导出目标声明其公开
+  include 根目录和所需的 SaltsBase 链接库。映射需要覆盖实际 include 根目录。
+  CFlow 内部头文件归 `src/cflow/`，退役的 native thunk 头文件归
+  `cmeta/native/include/`。
+- 在 Base 预构建目标上直接声明 `install` 会额外生成以 CMeta 版本号发布的
+  Base 包元数据。把安装映射放在使用这些文件的 CMeta 目标上。生成的九个
+  CMeta 包引用同一前缀内的 Base 头文件、链接库和运行时。SDK 消费方式见
+  [安装说明](README.md#install-and-consume-the-sdk)。
+- CI 通过 `.github/ci/build-cnet-sdk.ps1` 构建固定提交的 CNet 测试依赖。
+  该脚本向临时 checkout 增加父构建所需的 MSVC 或 TSan preset 选项，
+  并用上游构建产物及公开头文件组装测试用 SDK。Slate CI 发布产物由
+  `slate install --components runtime,dev` 和 `slate fs pack` 生成。
+- 用发布版 Slate 0.1.21 与 SaltsBase 0.1.11 验证 Windows x64 MSVC 和
+  LLVM-MinGW。两套完整构建与 `slate test` 各通过 123 项。Windows
+  LLVM-MinGW ARM64 完成 SDK 交叉构建。三套归档解压后均包含九个包清单、
+  七个 CMeta 静态库和 153 个 CMeta 头文件。SaltsUtils 的 `data_bind`
+  目标成功链接解压后的 MSVC SDK。
+- MSVC 的 `benchmarks-msvc` 和 `examples-msvc` 分别通过 7 项和 3 项。
+  CI 矩阵包含 Linux、macOS、Android 和 Windows ARM64 MSVC，本次未执行这些作业。

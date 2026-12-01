@@ -99,7 +99,8 @@ stl_status heap_push(heap_t *heap, const void *elem);
 stl_status heap_pop(heap_t *heap, void *out_elem);
 const void *heap_peek(const heap_t *heap);
 static inline const void *heap_at_const(const heap_t *heap, size_t index) {
-  if (heap == NULL || index >= heap->size)
+  if (heap == NULL || !heap->initialized || heap->elem_size == 0u ||
+      heap->data == NULL || index >= heap->size)
     return NULL;
   return (const unsigned char *)heap->data + index * heap->elem_stride;
 }

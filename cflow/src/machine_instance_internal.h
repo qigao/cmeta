@@ -7,6 +7,9 @@ cflow_mailbox_status cflow_machine_instance_try_send_detach_internal(
     cflow_machine_instance *instance, const cflow_event_view *event,
     cflow_waker *out_waker);
 
+cflow_executor *cflow_machine_instance_executor_internal(
+    const cflow_machine_instance *instance);
+
 typedef void (*cflow_machine_transition_commit_hook)(
     void *user,
     /* SIZE_MAX denotes a non-transition terminal/runtime-failure update. */

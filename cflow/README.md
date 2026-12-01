@@ -157,12 +157,19 @@ tombstone until that owner observes the queued Executor descriptor; a zero
 delay is supported, positive delays fail explicitly. The Scheduler's shutdown
 does not stop its **borrowed** Executor, allowing other Actors to continue.
 
-Machine transitions and Subscription/sink **running** callbacks can therefore
-share the same owner with one Executor Mailbox. The original worker Scheduler
-remains a valid alternative when off-owner business dispatch is intended.
-Generic Manual Executors remain invalid for Machine instances. Statechart
-also remains invalid for owner-driven Executors because its synchronous
-initial stabilization still waits for independent worker progression.
+Machine and Statechart transitions as well as Subscription/sink **running**
+callbacks can therefore share the same owner with one Executor Mailbox. On an
+owner-affine Executor, `cflow_statechart_instance_init()` and
+`cflow_statechart_instance_destroy()` cooperatively step bounded owner quanta
+on the captured owner thread until that instance's own tasks settle, while
+generic Manual Executors and off-owner callers remain rejected. Single-thread
+shards that also need monotonic timers without a timer thread can bind
+`cflow_scheduler_owner_bind_delayed()` to the same `owner_executor` and pass
+both to `cflow_actor_init()` or `cflow_statechart_actor_init()` (restricting
+Actor start, send, stop, and destroy to that captured owner thread; use
+`cflow_scheduler_owner_bind()` when cross-thread producer admission is needed).
+The original worker Scheduler remains a valid alternative when off-owner
+business dispatch is intended.
 
 The host must quiesce producers (including the last post/wake tail), stop
 Actors/Subscriptions and settle their work, then destroy the borrowed Scheduler
@@ -489,7 +496,8 @@ lake exe cflow-operator-policy-gen --write ../../cflow/include/cflow/generated/b
 lake exe cflow-operator-policy-gen --check ../../cflow/include/cflow/generated/builtin_operator_policy.h
 ```
 
-Normal CMake builds consume the checked-in header and do not require Lean.
+Normal Slate builds consume the checked-in header. The Lean workflow verifies
+it against the generator.
 `CFLOW_USER_*_SIGNATURE_LIST` hooks remain manual shared configuration and are
 appended by `operator_policy.h` after the generated built-ins.
 
@@ -545,8 +553,9 @@ Construction is bounded before any input traversal or allocation. Default
 limits are 65,536 states, Events, guards, and actions, plus 1,048,576
 transitions. Reconfigure `CFLOW_MACHINE_MAX_STATES`,
 `CFLOW_MACHINE_MAX_EVENTS`, `CFLOW_MACHINE_MAX_GUARDS`,
-`CFLOW_MACHINE_MAX_ACTIONS`, or `CFLOW_MACHINE_MAX_TRANSITIONS` through CMake
-when a host has a different control-plane resource budget. Each configured
+`CFLOW_MACHINE_MAX_ACTIONS`, or `CFLOW_MACHINE_MAX_TRANSITIONS` through
+`public.defines` in [the CFlow manifest](module.json) when a host has a
+different control-plane resource budget. Each configured
 limit must be in `[1, 1048576]`; C compilation also proves the configured count
 cannot overflow its row-byte calculation on the target platform. Excess input
 returns `CFLOW_MACHINE_LIMIT_EXCEEDED` without publishing a handle.
@@ -807,11 +816,9 @@ pseudo-state IDs query false, and no context member may be retained. Appending
 the contextual callback changes `sizeof(cflow_statechart_guard_binding)`;
 consumers built against an older header must be rebuilt and relinked.
 Those contextual bindings introduced component library version `2.0.0` and
-shared-library ABI identity `2`. The execution-hook extension below appends to
-`cflow_statechart_instance_config`, so this release advances CFlow to `3.0.0`
-and shared ABI identity `3`; Windows shared builds use the `cmeta_cflow-3`
-basename so an older DLL cannot satisfy the new configuration ABI.
-The exported CMake target name is `CMeta::CFlow`.
+ABI identity `2`, and the execution-hook extension advanced `cflow_statechart_instance_config`
+to `3.0.0`. The current split static SDK declares `CFLOW_LIBRARY_VERSION` `5.0.0`
+(`CFLOW_ABI_VERSION` `5`) and exports the Slate package `cmeta_cflow`.
 
 The CFlow core remains format-neutral and does not parse XML or implement
 SCXML. The Statechart runtime exposes the bounded host-transaction protocol
@@ -822,7 +829,7 @@ used by format-specific frontends without depending on those frontends.
 SCXML compilation, interpretation, data-model integration, conformance tests, and
 packaging are owned by [TurboSCXML](https://github.com/qigao/turbo-scxml).
 Applications include `<scxml/scxml.h>` and link `TurboSCXML::SCXML`; that
-package depends on `CMeta::CFlow` and the other required Salts
+package depends on `cmeta_cflow` and the other required Salts
 components. Salts does not export an SCXML library or compatibility target.
 
 ## Bounded Actor lifecycle
@@ -831,8 +838,10 @@ components. Salts does not export an SCXML library or compatibility target.
 instance or one Statechart instance plus one identity Subscription. It does not create
 an Actor thread or another state-machine execution. The selected execution's
 borrowed SerialExecutor remains the sole semantic serializer, and the borrowed
-concurrent Scheduler dispatches the Subscription. A manual Scheduler is rejected by
-either initializer.
+Scheduler dispatches the Subscription (either a `CMETA_SCHED_CAP_CONCURRENT`
+Scheduler or `cflow_scheduler_owner_bind_delayed()` paired with an owner-affine
+Executor on the same captured owner thread). A generic manual Scheduler is
+rejected by either initializer.
 
 Machine construction through `cflow_actor_init()` copies the Actor
 configuration and creates a fixed-capacity Machine Mailbox. The Actor owns that
@@ -897,20 +906,14 @@ once a task has transferred to the worker queue.
 `cflow_actor_mailbox_benchmark` separates schema sizes 1/64 and single-producer
 Actor bursts with/without a value for each transition. Setup and teardown are
 outside measured samples; accepted/received/completed counts are checked.
-Run the Release target and its CTest benchmark (the normal test preset excludes
-the `benchmark` label):
+Run the benchmark with the Slate benchmark preset:
 
 ```powershell
-cmake --build --preset win-release-user --target cflow_actor_mailbox_benchmark
-ctest --preset win-release-user -LE '^$' -R '^cflow_actor_mailbox_benchmark$' -V
+slate test --preset benchmarks-msvc --compiler msvc --filter cflow_actor_mailbox_benchmark
 ```
 
-The native CI build enables `CFLOW_BUILD_BENCHMARKS` while the global
-`BUILD_BENCHMARKS` option is off. Its primary Linux,
-Windows, and macOS Release profiles run this CTest five times and upload
-`cflow-actor-mailbox-<profile>` logs. These runs report candidate measurements;
-they do not establish a baseline/candidate performance ratio or enforce a
-cross-host speed threshold.
+For Linux, macOS, and Windows LLVM-MinGW, choose the `benchmarks` preset with
+the matching compiler. Compare runs on the same host with the same preset.
 
 `cflow_ace_throughput_benchmark` compares CPU payload dispatch using Active
 Object (the real Machine Actor), Leader/Followers, and a serial scheduling token.
@@ -987,12 +990,10 @@ switches. The summary logger is created and destroyed outside timed samples.
 `ops/s` counts completed messages; `MiB/s = ops/s * payload_bytes / 2^20`, with
 application payload bytes counted once. Copies and VALUE observation bytes
 are not added to this byte count. Min/max values describe whole samples.
-The native CI profiles run both throughput benchmarks five times and preserve
-their output in the existing `cflow-actor-mailbox-<profile>` artifacts:
+Run the ACE throughput benchmark with:
 
 ```powershell
-cmake --build --preset win-release-user --target cflow_ace_throughput_benchmark
-ctest --preset win-release-user -LE '^$' -R '^cflow_ace_throughput_benchmark$' -V
+slate test --preset benchmarks-msvc --compiler msvc --filter cflow_ace_throughput_benchmark
 ```
 
 For an explicit full measurement in PowerShell:
@@ -1000,13 +1001,13 @@ For an explicit full measurement in PowerShell:
 ```powershell
 $env:CFLOW_ACE_BENCH_PROFILE = 'full'
 try {
-  ctest --preset win-release-user -LE '^$' -R '^cflow_ace_throughput_benchmark$' -V
+  slate test --preset benchmarks-msvc --compiler msvc --filter cflow_ace_throughput_benchmark
 } finally {
   Remove-Item Env:CFLOW_ACE_BENCH_PROFILE
 }
 ```
 
-Native CI uses quick by default. For performance comparisons, use the same
+The benchmark uses the quick profile by default. For performance comparisons, use the same
 profile and message/sample counts on both revisions; quick and full averages
 are separate datasets.
 
@@ -1300,7 +1301,7 @@ cleanup:
 }
 ```
 
-Link the example with `CMeta::CFlow`. Supervision, restart, parent/child
+Link the example with `cmeta_cflow`. Supervision, restart, parent/child
 hierarchies, remoting, persistence, and Mailbox resizing are intentionally
 unavailable; there are no placeholder APIs or implicit fallbacks for them.
 
@@ -1658,7 +1659,7 @@ may still fail at execution. CFlow never substitutes another backend implicitly.
 Subscriptionnable socket, typed pipe, and regular-file programs, together with the
 host/backend and resource-validation matrices, are in
 [Native I/O examples](examples/README.md). The same source files are compiled
-against both the repository targets and the installed `CMeta::CFlow`
+against both the repository targets and the installed `cmeta_cflow`
 package target.
 
 The caller owns listening, connecting, and connected sockets and must keep them
@@ -2265,7 +2266,7 @@ Shutdown cancels unpromoted timers and drains ready descriptors, without
 shutting down the borrowed Executor. The Executor must remain open
 through Scheduler destruction. Close subscriptions, disarm waitables
 and perform destruction outside callbacks on the captured owner.
-The existing owner Scheduler CTest covers real monotonic deadlines,
+The owner Scheduler test covers real monotonic deadlines,
 capacity, reentrant admission, foreign-thread rejection, promotion and
 exact cancellation/finalization; no extra test target. A real Timer Publisher
 WAIT also exercises bounded promotion behind a full shared FIFO, wake on

@@ -42,11 +42,11 @@ pattern authoring
 Runtime mechanism remains with its existing owner.
 
 The current canonical runtime consumer is the ACE-style Configurator /
-ServiceHost composition in `CMeta::ACE`: Configurator owns the static graph;
+ServiceHost composition in `cmeta_ace`: Configurator owns the static graph;
 ServiceHost owns published generations, Scope admission/drain and Plugin lease
-settlement. `CMeta::Plugin` remains the sole dynamic loader and
-unload authority. The installed runtime target is `CMeta::ACE`; Provider
-declarations use `CMeta::Provider`. CHttp, TurboFlow and
+settlement. `cmeta_plugin` remains the sole dynamic loader and
+unload authority. The installed runtime target is `cmeta_ace`; Provider
+declarations use `cmeta_provider`. CHttp, TurboFlow and
 TurboSCXML remain downstream conformance profiles, not sources of
 consumer-private component semantics.
 
@@ -181,7 +181,7 @@ stable component/provider identity
 It does not load modules, resolve dependencies, select providers, own leases, or
 advance lifecycle.
 
-This metadata is the canonical component/provider capability declaration. Dynamic module publication and lease ownership remain under `CMeta::Plugin`. There is no second static Plugin declaration vocabulary in the 2.3.0 candidate.
+This metadata is the canonical component/provider capability declaration. Dynamic module publication and lease ownership remain under `cmeta_plugin`. There is no second static Plugin declaration vocabulary in the 2.3.0 candidate.
 
 ## Patterns that do not belong in CMeta runtime
 
@@ -196,8 +196,8 @@ mechanism remains outside CMeta:
 | Message Queue | Concurrency / Actor / CFlow |
 | Half-Sync/Half-Async | domain runtime + bounded handoff |
 | Streams execution | CFlow / domain runtime |
-| Plugin module lifecycle | CMeta::Plugin |
-| Component resolution/lifecycle graph | CMeta::ACE |
+| Plugin module lifecycle | cmeta_plugin |
+| Component resolution/lifecycle graph | cmeta_ace |
 
 CMeta may describe typed policies, messages, interfaces, factories and
 lifecycle contracts for these mechanisms.
@@ -273,7 +273,7 @@ project to this repository.
 ### ACE Half-Sync/Half-Async over CNet and CFlow
 
 The executable integration fixture
-`cflow/cnet-adapter/tests/cflow_ace_half_sync_async_test.c` exercises a
+`cflow/tests/cflow_ace_half_sync_async_test.c` exercises a
 real loopback TCP input and deliberately distinct progress owners:
 
 ```text
@@ -322,9 +322,9 @@ Do not add a helper solely to introduce a pattern name.
 
 ## Component Configurator integration
 
-The composition uses one `CMeta::ACE` runtime. Immutable CMeta descriptors
+The composition uses one `cmeta_ace` runtime. Immutable CMeta descriptors
 supply the component contract; Configurator resolves and activates the graph,
-ServiceHost manages generation Scopes, and `CMeta::Plugin` retains sole loader
+ServiceHost manages generation Scopes, and `cmeta_plugin` retains sole loader
 and lease authority.
 
 The Configurator adds only the runtime semantics not already owned by

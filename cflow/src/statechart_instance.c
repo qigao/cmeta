@@ -641,8 +641,31 @@ static void release_instance_task_locked(
 
 static cflow_statechart_instance_status wait_instance_tasks(
     cflow_statechart_instance_impl *impl) {
-    if (cflow_executor_is_current_internal(impl->executor))
+    const bool owner_bound =
+        cflow_executor_has(impl->executor, CMETA_EXEC_CAP_OWNER_AFFINE);
+    if (cflow_executor_is_current_internal(impl->executor) ||
+        (owner_bound &&
+         !cflow_executor_owner_is_thread_internal(impl->executor)))
         return CFLOW_STATECHART_INSTANCE_WOULD_BLOCK;
+    if (owner_bound) {
+        for (;;) {
+            bool settled;
+            sync_mutex_lock(&impl->lock);
+            settled = impl->task_reservations == 0u;
+            sync_mutex_unlock(&impl->lock);
+            if (settled) return CFLOW_STATECHART_INSTANCE_OK;
+            if (!cflow_executor_run_one(impl->executor)) {
+                sync_mutex_lock(&impl->lock);
+                settled = impl->task_reservations == 0u;
+                if (!settled && cflow_executor_pending(impl->executor) == 0u) {
+                    (void)sync_cond_timedwait(
+                        &impl->tasks_changed, &impl->lock, UINT64_C(1000000));
+                }
+                sync_mutex_unlock(&impl->lock);
+                if (settled) return CFLOW_STATECHART_INSTANCE_OK;
+            }
+        }
+    }
     sync_mutex_lock(&impl->lock);
     while (impl->task_reservations != 0u)
         sync_cond_wait(&impl->tasks_changed, &impl->lock);
@@ -4208,7 +4231,10 @@ static cflow_statechart_instance_status statechart_instance_init_with_hook(
         return CFLOW_STATECHART_INSTANCE_INVALID_ARGUMENT;
     if (!cflow_executor_valid(config->executor) ||
         !cflow_executor_has(config->executor, CMETA_EXEC_CAP_SERIAL) ||
-        cflow_executor_has(config->executor, CMETA_EXEC_CAP_MANUAL) ||
+        (cflow_executor_has(config->executor, CMETA_EXEC_CAP_MANUAL) &&
+         !cflow_executor_has(config->executor, CMETA_EXEC_CAP_OWNER_AFFINE)) ||
+        (cflow_executor_has(config->executor, CMETA_EXEC_CAP_OWNER_AFFINE) &&
+         !cflow_executor_owner_is_thread_internal(config->executor)) ||
         cflow_executor_is_current_internal(config->executor))
         return CFLOW_STATECHART_INSTANCE_INVALID_EXECUTOR;
 
@@ -4970,6 +4996,13 @@ const char *cflow_statechart_instance_error(
     error = impl->error;
     sync_mutex_unlock(&impl->lock);
     return error;
+}
+
+cflow_executor *cflow_statechart_instance_executor_internal(
+    const cflow_statechart_instance *instance) {
+    const cflow_statechart_instance_impl *impl = instance != NULL
+        ? (const cflow_statechart_instance_impl *)instance->impl : NULL;
+    return impl != NULL ? impl->executor : NULL;
 }
 
 cflow_statechart_instance_status cflow_statechart_instance_destroy(

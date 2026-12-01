@@ -193,6 +193,54 @@ static void statechart_actor_fixture_destroy(
     cflow_statechart_destroy(&fixture->statechart);
 }
 
+typedef struct statechart_delayed_timer_send {
+    cflow_actor_ref *ref;
+    atomic_int send_loop_status;
+    atomic_int send_finish_status;
+} statechart_delayed_timer_send;
+
+static void statechart_delayed_timer_fire(void *user) {
+    statechart_delayed_timer_send *ctx = (statechart_delayed_timer_send *)user;
+    const int loop_payload = 1;
+    const int finish_payload = 2;
+    const cflow_event_view loop_ev = {
+        ACTOR_LOOP_EVENT, &cmeta_type_int, &loop_payload};
+    const cflow_event_view finish_ev = {
+        ACTOR_FINISH_EVENT, &cmeta_type_int, &finish_payload};
+    atomic_store(&ctx->send_loop_status,
+                 (int)cflow_actor_ref_try_send(ctx->ref, &loop_ev));
+    atomic_store(&ctx->send_finish_status,
+                 (int)cflow_actor_ref_try_send(ctx->ref, &finish_ev));
+}
+
+typedef struct statechart_foreign_actor_probe {
+    const cflow_statechart_actor_config *config;
+    cflow_actor *actor;
+    const cflow_actor_ref *ref;
+    atomic_int init_status;
+    atomic_int start_status;
+    atomic_int send_status;
+    atomic_int stop_status;
+} statechart_foreign_actor_probe;
+
+static void statechart_foreign_actor_try_init_start(void *user) {
+    statechart_foreign_actor_probe *p = (statechart_foreign_actor_probe *)user;
+    cflow_actor temp = {0};
+    atomic_store(&p->init_status,
+                 (int)cflow_statechart_actor_init(&temp, p->config).status);
+    atomic_store(&p->start_status, (int)cflow_actor_start(p->actor));
+}
+
+static void statechart_foreign_actor_try_send_stop(void *user) {
+    statechart_foreign_actor_probe *p = (statechart_foreign_actor_probe *)user;
+    const int payload = 7;
+    const cflow_event_view ev = {ACTOR_LOOP_EVENT, &cmeta_type_int, &payload};
+    atomic_store(&p->send_status,
+                 (int)cflow_actor_ref_try_send(p->ref, &ev));
+    atomic_store(&p->stop_status,
+                 (int)cflow_actor_request_stop(p->actor));
+}
+
 spec("CFlow Statechart Actor facade") {
     it("preserves exact Statechart initialization rejection") {
         cflow_actor actor = {0};
@@ -470,6 +518,100 @@ spec("CFlow Statechart Actor facade") {
         check_null(fixture.actor.impl);
         check_equal(cflow_actor_ref_try_send(&ref, &event),
                     CFLOW_ACTOR_SEND_STALE);
+        cflow_actor_ref_release(&ref);
+        statechart_actor_fixture_destroy(&fixture);
+    }
+
+    it("drives a single-thread shard Statechart Actor with owner_delayed_scheduler and zero extra threads") {
+        statechart_actor_fixture fixture;
+        cflow_executor incompatible_serial = {0};
+        cflow_actor_ref ref = {0};
+        cflow_statechart_actor_config config = {0};
+        cflow_statechart_actor_stats stats = {0};
+        statechart_foreign_actor_probe foreign_probe = {0};
+        statechart_delayed_timer_send timer_send = {0};
+        sync_thread_t foreign = {0};
+        cflow_schedule_result timer_scheduled;
+
+        statechart_actor_define(&fixture);
+        check_equal(cflow_statechart_build(
+                        &fixture.statechart, &fixture.definition),
+                    CFLOW_STATECHART_OK);
+        check_true(cflow_executor_owner_init_with_capacity(
+            &fixture.executor, 16u, NULL, NULL));
+        check_true(cflow_scheduler_owner_bind_delayed(
+            &fixture.scheduler, &fixture.executor, 8u, 4u));
+        check_true(cflow_executor_serial_init(&incompatible_serial));
+
+        config.statechart = (cflow_statechart_instance_config){
+            .statechart = &fixture.statechart,
+            .initial_state = &fixture.initial_state,
+            .external_event_capacity = 4u,
+            .internal_event_capacity = 4u,
+            .completion_capacity = 4u,
+            .microstep_limit = 16u,
+            .executor = &incompatible_serial};
+        config.scheduler = &fixture.scheduler;
+        config.callbacks = (cflow_subscriber_callbacks){
+            statechart_actor_on_value,
+            statechart_actor_on_error,
+            statechart_actor_on_done,
+            &fixture.probe};
+        check_equal(cflow_statechart_actor_init(&fixture.actor, &config).status,
+                    CFLOW_ACTOR_INVALID_SCHEDULER);
+        cflow_executor_destroy(&incompatible_serial);
+
+        config.statechart.executor = &fixture.executor;
+        check_equal(cflow_statechart_actor_init(&fixture.actor, &config).status,
+                    CFLOW_ACTOR_OK);
+        check_true(cflow_actor_ref_acquire(&fixture.actor, &ref));
+
+        foreign_probe.config = &config;
+        foreign_probe.actor = &fixture.actor;
+        foreign_probe.ref = &ref;
+        check_equal(sync_thread_create(
+                        &foreign, statechart_foreign_actor_try_init_start,
+                        &foreign_probe),
+                    0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&foreign_probe.init_status),
+                    (int)CFLOW_ACTOR_INVALID_SCHEDULER);
+        check_equal(atomic_load(&foreign_probe.start_status),
+                    (int)CFLOW_ACTOR_INVALID_SCHEDULER);
+        check_equal(cflow_actor_current_state(&fixture.actor),
+                    CFLOW_ACTOR_STATE_START);
+
+        check_equal(cflow_actor_start(&fixture.actor), CFLOW_ACTOR_OK);
+        check_equal(sync_thread_create(
+                        &foreign, statechart_foreign_actor_try_send_stop,
+                        &foreign_probe),
+                    0);
+        check_equal(sync_thread_join(&foreign), 0);
+        check_equal(atomic_load(&foreign_probe.send_status),
+                    (int)CFLOW_ACTOR_SEND_INVALID_ARGUMENT);
+        check_equal(atomic_load(&foreign_probe.stop_status),
+                    (int)CFLOW_ACTOR_INVALID_SCHEDULER);
+        check_equal(cflow_actor_current_state(&fixture.actor),
+                    CFLOW_ACTOR_STATE_RUNNING);
+
+        timer_send.ref = &ref;
+        timer_scheduled = cflow_scheduler_try_post_after(
+            &fixture.scheduler, 2u, statechart_delayed_timer_fire, &timer_send);
+        check_equal(timer_scheduled.status, CFLOW_ADMISSION_ACCEPTED);
+
+        check_equal(cflow_actor_wait(&fixture.actor),
+                    CFLOW_ACTOR_STATE_STOPPED);
+        check_equal(atomic_load(&timer_send.send_loop_status),
+                    (int)CFLOW_ACTOR_SEND_ACCEPTED);
+        check_equal(atomic_load(&timer_send.send_finish_status),
+                    (int)CFLOW_ACTOR_SEND_ACCEPTED);
+        check_equal(atomic_load(&fixture.probe.errors), 0);
+        check_equal(atomic_load(&fixture.probe.dones), 1);
+        check_true(cflow_statechart_actor_get_stats(&fixture.actor, &stats));
+        check_equal(stats.statechart.external_accepted, UINT64_C(2));
+        check_equal(stats.statechart.external_completed, UINT64_C(2));
+        check_true(stats.statechart.done);
+
         cflow_actor_ref_release(&ref);
         statechart_actor_fixture_destroy(&fixture);
     }

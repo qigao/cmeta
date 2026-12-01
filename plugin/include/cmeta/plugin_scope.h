@@ -13,14 +13,21 @@ typedef struct cmeta_plugin_cleanup_lease {
     cmeta_plugin_lease *lease;
 } cmeta_plugin_cleanup_lease;
 static inline void cmeta_plugin_cleanup_release_(void *authority, void *resource) {
+#ifdef __cplusplus
+    cmeta_plugin_cleanup_lease *owner =
+        static_cast<cmeta_plugin_cleanup_lease *>(resource);
+#else
     cmeta_plugin_cleanup_lease *owner = (cmeta_plugin_cleanup_lease *)resource;
+#endif
     (void)authority;
     if (cmeta_plugin_registry_release(owner->registry, owner->lease) != CMETA_PLUGIN_OK)
         abort();
 }
 static inline cmeta_status cmeta_plugin_cleanup_arm(
     cmeta_cleanup *obligation, cmeta_plugin_cleanup_lease *owner) {
-    if (owner == NULL || owner->registry == NULL || owner->lease == NULL)
+    if (owner == NULL || owner->registry == NULL ||
+        owner->registry->impl == NULL || owner->lease == NULL ||
+        !cmeta_plugin_lease_valid(*owner->lease))
         return CMETA_INVALID_ARGUMENT;
     return cmeta_cleanup_arm(obligation, cmeta_plugin_cleanup_release_, NULL, owner);
 }
@@ -77,7 +84,6 @@ public:
 };
 }
 #else
-#include <stdlib.h>
 
 typedef cmeta_plugin_status (*cmeta_plugin_lease_body_fn)(
     const cmeta_plugin_manifest *manifest, void *context);

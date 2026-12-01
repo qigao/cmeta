@@ -6,14 +6,15 @@ retained as unbuilt fallbacks, aliases, manifests or dormant test harnesses.
 """
 from pathlib import Path
 import argparse
+import json
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATED = (
     "platform", "concurrency", "coroutine", "native-io", "cnet",
     "unicode", "idna", "cserde", "tinytest", "asn1", "uri",
-    "vendor", "presets", "utils", "component", "component-plugin",
-    "tinymock", "simd",
+    "vendor", "utils", "component", "component-plugin",
+    "simd",
 )
 for name in MIGRATED:
     if (ROOT / name).exists():
@@ -21,56 +22,27 @@ for name in MIGRATED:
 for name in ("vcpkg.json", "vcpkg-configuration.json"):
     if (ROOT / name).exists():
         raise SystemExit(f"Obsolete dependency/compatibility manifest: {name}")
-for name in (".github/actions", "cmake/vcpkg-cache.nuget.config"):
-    if (ROOT / name).exists():
-        raise SystemExit(f"Obsolete native build dependency: {name}")
 for name in ("ace/include/salts", "plugin/include/salts"):
     if (ROOT / name).exists():
         raise SystemExit(f"Repository-owned header restored under Core namespace: {name}")
-if not (ROOT / "CMakeUserPresets.json").is_file():
-    raise SystemExit("Missing version-controlled first-party user presets")
-
-cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-required = (
-    "find_package(SaltsCore 0.1 CONFIG REQUIRED)",
-    "add_subdirectory(cmeta)",
-    "add_subdirectory(ace)",
-    "add_subdirectory(cflow)",
-)
-for item in required:
-    if item not in cmake:
-        raise SystemExit(f"Missing sole ACE owner: {item}")
-if not re.search(
-    r"(?m)^project\(CMeta VERSION [0-9]+\.[0-9]+\.[0-9]+ LANGUAGES C CXX\)$",
-    cmake,
-):
+project = json.loads((ROOT / "slate.json").read_text(encoding="utf-8"))
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", project["version"]):
     raise SystemExit("Missing versioned CMeta project identity")
-for line in cmake.splitlines():
-    if re.search(r"\badd_subdirectory\((?:platform|concurrency|coroutine|native-io|cnet|utils|uri|unicode|idna|cserde|tinytest|asn1|vendor)\)", line):
-        raise SystemExit(f"Native implementation compiled by Salts: {line}")
-if "SALTS_CORE_BACKED_PROFILE" in cmake or "GmSSL::" in cmake or "SaltsCore::" in cmake:
-    raise SystemExit("Compatibility namespace or second native source owner")
-if "NAMESPACE CMeta::" not in cmake or "NAMESPACE Salts::" in cmake:
-    raise SystemExit("Repository-owned exports must use only the CMeta:: namespace")
+retained = {"cmeta", "cflow", "cstl", "ace", "plugin", "tinymock"}
+if set(project["modules"]) != retained:
+    raise SystemExit("Slate product modules differ from the CMeta source owners")
+for owner in sorted(retained):
+    path = ROOT / owner / "module.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    names = list(manifest.get("targets", {}))
+    if "kind" in manifest:
+        names.append(manifest["name"])
+    if not names or any(name != "tinymock" and not name.startswith("cmeta_") for name in names):
+        raise SystemExit(f"Unexpected product target in {path}: {names}")
 
-# Check active retained targets, not just the root. Forbid restoring former
-# native provider namespaces by hidden CMake source/profile declarations.
-for owner in (
-    "cmeta", "cflow", "cstl",
-    "ace", "plugin",
-):
-    cmake_path = ROOT / owner / "CMakeLists.txt"
-    if not cmake_path.is_file():
-        raise SystemExit(f"Missing retained CMeta/ACE source module: {owner}")
-    active_cmake = cmake_path.read_text(encoding="utf-8")
-    for old in (
-        "SaltsCore::", "SaltsCrypto::", "Crypto::", "GmSSL::",
-        "ALIAS Salts::",
-        "SALTS_CORE_BACKED_PROFILE", "SALTS_PLUGIN_USE_SALTSCORE",
-        "SALTS_CFLOW_USE_SALTSCORE",
-    ):
-        if old in active_cmake:
-            raise SystemExit(f"Disallowed native/compatibility target in {cmake_path}: {old}")
+sdks = json.loads((ROOT / "slates/Sdks.json").read_text(encoding="utf-8"))
+if not sdks["targets"]["salts_cnet"]["testOnly"]:
+    raise SystemExit("The CNet dependency must be test-only")
 
 def verify_core_owner(core: Path) -> None:
     """Ensure all removed native files have one source owner, never shims."""
@@ -108,7 +80,7 @@ def verify_core_owner(core: Path) -> None:
 
 parser = argparse.ArgumentParser(description="Fail-closed Salts ACE/Core source closure")
 parser.add_argument("--core-root", type=Path,
-                    help="Checked-out, pinned qigao/salts-core source root")
+                    help="Checked-out legacy qigao/salts-core source root")
 arguments = parser.parse_args()
 if arguments.core_root is not None:
     verify_core_owner(arguments.core_root.resolve())

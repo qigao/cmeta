@@ -30,6 +30,13 @@ bool tinymock_cmeta_return_set(
     const cmeta_function_desc *function,
     const void *value);
 
+static inline bool tinymock_cmeta_return_set_bound(
+    tinymock_cmeta_return *state,
+    const void *value) {
+  return state != NULL &&
+         tinymock_cmeta_return_set(state, state->function, value);
+}
+
 void tinymock_cmeta_return_clear(tinymock_cmeta_return *state);
 bool tinymock_cmeta_return_enabled(const tinymock_cmeta_return *state);
 

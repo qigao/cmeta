@@ -1,8 +1,8 @@
 # ACE — Configurator / ServiceHost runtime and Provider contracts
 
-This directory builds **CMeta::ACE**, the single static library containing
+This directory builds **cmeta_ace**, the single static library containing
 Configurator construction and ServiceHost generation management, and
-**CMeta::Provider**, the interface target for their Provider declarations.
+**cmeta_provider**, the interface target for their Provider declarations.
 Provider consumers link CMeta/Plugin contracts without the ACE runtime.
 The version-2 native contracts and their role-specific C API names are retained.
 
@@ -11,14 +11,14 @@ The version-2 native contracts and their role-specific C API names are retained.
 - **CMeta** owns immutable type, Interface, FunctionDesc/FunctionAbi, DataDesc
   and Component capability metadata. Descriptors do not load modules or own
   runtime instances.
-- **Configurator**, implemented by CMeta::ACE, owns bounded provider selection, dependency
+- **Configurator**, implemented by cmeta_ace, owns bounded provider selection, dependency
   resolution, activation order, instance creation, rollback and reverse stop
   for one static graph. It does not load DSOs or own generation publication.
-- **ServiceHost**, implemented by CMeta::ACE, composes Configurator with the existing Plugin
+- **ServiceHost**, implemented by cmeta_ace, composes Configurator with the existing Plugin
   Registry. It owns generation construction, publication, Scope admission,
   in-flight generation protection, draining and settlement of the Plugin
   leases held for each generation.
-- **CMeta::Plugin** remains the sole DSO loader, Registry, plugin lifecycle,
+- **cmeta_plugin** remains the sole DSO loader, Registry, plugin lifecycle,
   quiescence and unload authority. ServiceHost does not implement a second
   loader or independently invoke Plugin stop/unload operations.
 
@@ -102,23 +102,14 @@ carriers, directions, ownership and owning-self Interface shapes fail closed.
 There is no arbitrary runtime native-call reconstruction or legacy ABI fallback.
 
 The runtime uses native ABI epoch 2.0. Check the version functions and the
-link-time epoch marker against the installed library; a matching header or
-CMake target name alone is not proof that the linked binary has the same ABI.
+link-time epoch marker against the installed library.
 
 ## SDK and release acceptance
 
-Rebuild the host, every generated binding and all native providers against one
-matching CMeta 0.1 SDK:
-
-```cmake
-find_package(CMeta CONFIG REQUIRED)
-target_link_libraries(my_host PRIVATE CMeta::ACE)
-target_link_libraries(my_provider PRIVATE CMeta::Provider)
-```
-
-Static composition and generation-hosting clients both link `CMeta::ACE`.
-Provider DSOs link `CMeta::Provider`, which carries CMeta and Plugin ABI contracts
-without linking the ACE construction/publication runtime.
+Rebuild the host, generated bindings, and native providers against the
+same [CMeta Slate SDK](../README.md#install-and-consume-the-sdk).
+Static composition and generation-hosting clients link `cmeta_ace`.
+Provider DSOs link `cmeta_provider` for the CMeta and Plugin ABI contracts.
 The public headers are `cmeta/configurator.h`, `cmeta/configurator_abi.h`, `cmeta/service_host.h`,
 `cmeta/service_host_provider_abi.h` and `cmeta/service_host_abi.h`.
 
@@ -128,19 +119,18 @@ The canonical native C11/C++17 Provider DSO lifecycle tests execute on Linux,
 Windows and macOS; real downstream applications qualify installed SDK use.
 Android checks are compile/link checks, not claims of device execution. The
 final immutable package must independently contain the
-canonical headers, imported CMake targets and corresponding libraries. A green
+canonical headers, Slate package metadata and corresponding libraries. A green
 ordinary master build or a staged source-tree archive is not a substitute for
 release-tag and package-provenance acceptance.
 
 Do not pin implementation sources to a review SHA/branch, restore the retired
 runtime names, or add fallback loaders/ABI invocation paths.
 
-`CMeta::Provider` supplies both factory binding declarations and the dynamic
+`cmeta_provider` supplies both factory binding declarations and the dynamic
 Provider Interface. Provider bindings require ABI version 2;
 the dynamic contract is `salts.service_host.provider.v2` at version 2. The
 native runtime marker is `salts_service_host_abi_v2_0_required()`. No prior
 factory, Provider Interface or runtime link marker is installed.
 
-The existing native build uses `BUILD_TESTING` to compile original tests beside
-the production targets. Standalone SDK-probe and consumer CMake projects have
-been removed; their valid ABI and DSO assertions remain ordinary native tests.
+Run the native ABI and DSO tests through the applicable
+[Slate test preset](../README.md#build-and-test-with-slate).

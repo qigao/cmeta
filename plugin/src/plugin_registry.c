@@ -9,6 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+CMETA_STATIC_ASSERT(
+    CMETA_PLUGIN_MAX_LEASES_PER_PLUGIN > 0u &&
+        CMETA_PLUGIN_MAX_LEASES_PER_PLUGIN <= 64u,
+    "lease_active_mask requires at most 64 leases per plugin");
+
 typedef struct cmeta_plugin_registry_slot {
     cmeta_plugin_library library;
     const cmeta_plugin_manifest *manifest;
@@ -182,6 +187,8 @@ cmeta_plugin_status cmeta_plugin_registry_init(
     if (registry == NULL || config == NULL || registry->impl != NULL ||
         config->capacity == 0u)
         return CMETA_PLUGIN_INVALID_ARGUMENT;
+    if (cmeta_reflection_abi_version() != CMETA_REFLECTION_ABI_VERSION)
+        return CMETA_PLUGIN_UNSUPPORTED_ABI;
 
     if (config->capacity > (size_t)UINT32_MAX ||
         config->capacity > SIZE_MAX / sizeof(cmeta_plugin_registry_slot))
@@ -713,13 +720,14 @@ cmeta_plugin_status cmeta_plugin_registry_unload(
     if (destroy_callback != NULL) {
         --slot->callbacks_inflight;
         slot->destroy_called = true;
-        /*
-         * destroy() is irreversible even if the subsequent native close fails.
-         * Keep the slot quiescent so retry may only close the DSO; never permit
-         * start/acquire against already-destroyed plugin state.
-         */
-        slot->state = CMETA_PLUGIN_LIFECYCLE_QUIESCENT;
     }
+    /*
+     * Unload entry is irreversible even if native close subsequently fails
+     * (including passive plugins whose TLS/module state may partially run
+     * teardown hooks). Keep the slot quiescent so retry may only close the
+     * DSO; never permit start/acquire against an unloading-failed slot.
+     */
+    slot->state = CMETA_PLUGIN_LIFECYCLE_QUIESCENT;
     sync_mutex_unlock(&impl->lock);
 
     status = cmeta_plugin_platform_close(&slot->library);
@@ -807,8 +815,8 @@ cmeta_plugin_status cmeta_plugin_registry_destroy(
         if (destroy_callback != NULL) {
             --slot->callbacks_inflight;
             slot->destroy_called = true;
-            slot->state = CMETA_PLUGIN_LIFECYCLE_QUIESCENT;
         }
+        slot->state = CMETA_PLUGIN_LIFECYCLE_QUIESCENT;
         sync_mutex_unlock(&impl->lock);
 
         status = cmeta_plugin_platform_close(&slot->library);

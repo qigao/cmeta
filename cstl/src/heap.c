@@ -197,6 +197,7 @@ stl_status heap_from_array_bytes(heap_t *heap, const void *elements, size_t coun
     if (heap->initialized) return STL_INVALID_ARGUMENT;
     if ((count && !elements) || count > limit)
         return count > limit ? STL_CAPACITY_EXCEEDED : STL_INVALID_ARGUMENT;
+    if (count != 0u && elem_size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
     status = heap_init_bytes(&temporary, elem_size, elem_align, limit, compare, context);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -214,10 +215,11 @@ stl_status heap_raw_from_array(heap_t *heap, const void *elements, size_t count,
     stl_status status;
     size_t index;
     uint64_t generation;
-    if (!heap) return STL_INVALID_ARGUMENT;
+    if (!heap || !type) return STL_INVALID_ARGUMENT;
     if (heap->initialized) return STL_INVALID_ARGUMENT;
     if ((count && !elements) || count > limit)
         return count > limit ? STL_CAPACITY_EXCEEDED : STL_INVALID_ARGUMENT;
+    if (count != 0u && type->size > SIZE_MAX / count) return STL_CAPACITY_EXCEEDED;
     status = heap_raw_init(&temporary, type, limit);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -254,10 +256,23 @@ stl_status heap_clear(heap_t *heap) {
     return STL_OK;
 }
 stl_status heap_reserve(heap_t *heap, size_t min_capacity) {
-    bool changed;
-    stl_status status = heap_grow_to(heap, min_capacity, &changed);
-    if (status == STL_OK && changed) ++heap->generation;
-    return status;
+    heap_t zero_snapshot = {0};
+    bool materialized = false;
+    bool changed = false;
+    stl_status status;
+    if (!heap) return STL_INVALID_ARGUMENT;
+    if (!heap_valid(heap) && heap_is_typed_semantic_zero(heap) &&
+        min_capacity == 0u)
+        return STL_OK;
+    status = heap_materialize_for_mutation(heap, &zero_snapshot, &materialized);
+    if (status != STL_OK) return status;
+    status = heap_grow_to(heap, min_capacity, &changed);
+    if (status != STL_OK) {
+        heap_rollback_materialization(heap, &zero_snapshot, materialized);
+        return status;
+    }
+    if (changed) ++heap->generation;
+    return STL_OK;
 }
 stl_status heap_push(heap_t *heap, const void *elem) {
     heap_t zero_snapshot = {0};

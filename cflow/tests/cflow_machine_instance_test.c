@@ -1288,4 +1288,100 @@ suite("CFlow Machine Resumable runtime") {
         cflow_executor_destroy(&executor);
         cflow_machine_destroy(&machine);
     }
+
+    it("settles only its own queued tasks when destroyed on a shared owner Executor") {
+        cflow_machine_state states[2];
+        cflow_event_type events[1];
+        cflow_machine_guard guards[1];
+        cflow_machine_action actions[1];
+        cflow_machine_transition transitions[1];
+        const cflow_machine_definition definition = runtime_definition(
+            states, events, guards, actions, transitions);
+        cflow_machine machine = {0};
+        cflow_executor executor = {0};
+        cflow_machine_instance first = {0};
+        cflow_machine_instance second = {0};
+        cflow_resumable first_resumable = {0};
+        cflow_resumable second_resumable = {0};
+        runtime_probe first_probe = {0};
+        runtime_probe second_probe = {0};
+        const cflow_machine_guard_binding first_guard[] = {
+            {200u, guard_enabled, &first_probe}
+        };
+        const cflow_machine_guard_binding second_guard[] = {
+            {200u, guard_enabled, &second_probe}
+        };
+        const cflow_machine_action_binding first_binding[] = {
+            {300u, action_to_long, &first_probe}
+        };
+        const cflow_machine_action_binding second_binding[] = {
+            {300u, action_to_long, &second_probe}
+        };
+        const int first_initial = 10;
+        const int second_initial = 20;
+        const cflow_machine_instance_config first_config = {
+            &machine, &first_initial, &cmeta_type_long,
+            first_guard, 1u, first_binding, 1u, 2u, &executor
+        };
+        const cflow_machine_instance_config second_config = {
+            &machine, &second_initial, &cmeta_type_long,
+            second_guard, 1u, second_binding, 1u, 2u, &executor
+        };
+        const bool payload = true;
+        const cflow_event_view event = {100u, &cmeta_type_bool, &payload};
+        cflow_publish_context resume_context = {NULL};
+        long output = -1L;
+        const cmeta_type_desc *state_type = NULL;
+        long second_state = -1L;
+
+        check_equal(cflow_machine_build(&machine, &definition),
+                    CFLOW_MACHINE_OK);
+        check_true(cflow_executor_owner_init_with_capacity(
+            &executor, 8u, NULL, NULL));
+        check_equal(cflow_machine_instance_init(&first, &first_config),
+                    CFLOW_MACHINE_INSTANCE_OK);
+        check_equal(cflow_machine_instance_init(&second, &second_config),
+                    CFLOW_MACHINE_INSTANCE_OK);
+        check_true(cflow_machine_instance_as_resumable(
+            &first, &first_resumable));
+        check_true(cflow_machine_instance_as_resumable(
+            &second, &second_resumable));
+
+        check_equal(cflow_machine_instance_try_send(&first, &event),
+                    CFLOW_MAILBOX_OK);
+        check_equal(cflow_machine_instance_try_send(&second, &event),
+                    CFLOW_MAILBOX_OK);
+        check_equal(first_resumable.ops->resume(
+                        first_resumable.state, &resume_context, &output).kind,
+                    CFLOW_STEP_WAIT);
+        check_equal(second_resumable.ops->resume(
+                        second_resumable.state, &resume_context, &output).kind,
+                    CFLOW_STEP_WAIT);
+        check_equal(cflow_executor_pending(&executor), (size_t)2u);
+
+        /* Destroying first cancels and settles only first's queued transition
+         * without running second's queued transition behind it. */
+        destroy_resumable(&first_resumable);
+        cflow_machine_instance_destroy(&first);
+        check_null(first.impl);
+        check_equal(atomic_load(&first_probe.actions), 0);
+        check_equal(cflow_executor_pending(&executor), (size_t)1u);
+        check_equal(atomic_load(&second_probe.actions), 0);
+
+        check_true(cflow_executor_run_one(&executor));
+        check_equal(cflow_executor_pending(&executor), (size_t)0u);
+        check_equal(atomic_load(&second_probe.actions), 1);
+        check_equal(second_resumable.ops->resume(
+                        second_resumable.state, &resume_context, &output).kind,
+                    CFLOW_STEP_VALUE_AND_DONE);
+        check_equal(output, 70L);
+        check_true(cflow_machine_instance_copy_state(
+            &second, &state_type, &second_state, sizeof(second_state)));
+        check_equal(second_state, 21L);
+
+        destroy_resumable(&second_resumable);
+        cflow_machine_instance_destroy(&second);
+        cflow_executor_destroy(&executor);
+        cflow_machine_destroy(&machine);
+    }
 }

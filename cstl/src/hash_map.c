@@ -326,13 +326,15 @@ size_t hash_bytes(const void *key, size_t key_size, void *ctx) {
     uint64_t hash = UINT64_C(1469598103934665603);
     size_t index;
     (void)ctx;
+    if (bytes == NULL || key_size == 0u) return 1u;
     for (index = 0u; index < key_size; ++index) { hash ^= bytes[index]; hash *= UINT64_C(1099511628211); }
     return (size_t)(hash == 0u ? 1u : hash);
 }
 
 bool hash_key_equal(const void *left, const void *right, size_t key_size, void *ctx) {
     (void)ctx;
-    return memcmp(left, right, key_size) == 0;
+    if (left == NULL || right == NULL) return false;
+    return key_size == 0u || memcmp(left, right, key_size) == 0;
 }
 
 stl_status hash_map_raw_init(hash_map_t *map, const cmeta_type_desc *key_type,
@@ -367,8 +369,11 @@ stl_status hash_map_raw_from_arrays(hash_map_t *map, const void *keys,
     stl_status status;
     size_t index;
     uint64_t generation;
-    if (map == NULL) return STL_INVALID_ARGUMENT;
+    if (map == NULL || key_type == NULL || value_type == NULL) return STL_INVALID_ARGUMENT;
     if (count != 0u && (keys == NULL || values == NULL)) return STL_INVALID_ARGUMENT;
+    if (count != 0u &&
+        (key_type->size > SIZE_MAX / count || value_type->size > SIZE_MAX / count))
+        return STL_CAPACITY_EXCEEDED;
     status = hash_map_raw_init(&temporary, key_type, value_type, entry_limit);
     if (status != STL_OK) return status;
     for (index = 0u; index < count; ++index) {
@@ -395,6 +400,9 @@ stl_status hash_map_from_arrays_bytes(hash_map_t *map, const void *keys,
     uint64_t generation;
     if (map == NULL) return STL_INVALID_ARGUMENT;
     if (count != 0u && (keys == NULL || values == NULL)) return STL_INVALID_ARGUMENT;
+    if (count != 0u &&
+        (key_size > SIZE_MAX / count || value_size > SIZE_MAX / count))
+        return STL_CAPACITY_EXCEEDED;
     status = hash_map_init_bytes(&temporary, key_size, key_align, value_size, value_align,
                                        entry_limit, hash, equal, ctx);
     if (status != STL_OK) return status;

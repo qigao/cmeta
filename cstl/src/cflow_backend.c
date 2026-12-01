@@ -1,5 +1,6 @@
 #include <cstl/stream.h>
 
+#include <cstl/detail/instance_meta.h>
 #include <cstl/hash_set.h>
 #include <cstl/sort.h>
 #include <cstl/vec.h>
@@ -142,9 +143,7 @@ static cmeta_gen_status cstl_sequence_next(
     type = state->values.element_type;
     source = vec_at_const(&state->values, cursor->index);
     if (!type || !source) return CMETA_GEN_ERROR;
-    if ((type->traits->flags & CMETA_TRAIT_TRIVIAL_COPY) != 0u)
-        memcpy(out_value, source, type->size);
-    else if (!type->traits->copy_construct(out_value, source))
+    if (!stl_cmeta_range_construct(type, out_value, source))
         return CMETA_GEN_ERROR;
     ++cursor->index;
     return cursor->index == state->values.size
@@ -159,9 +158,10 @@ static cmeta_range cstl_sequence_range(const void *state_ptr) {
     return (cmeta_range){
         .object = state,
         .element_type = state->values.element_type,
-        .flags = CMETA_RANGE_SIZED | CMETA_RANGE_ORDERED |
-                 CMETA_RANGE_SORTED | CMETA_RANGE_RANDOM_ACCESS |
-                 CMETA_RANGE_REUSABLE | CMETA_RANGE_CONSTRUCTS_VALUES,
+        .flags = stl_cmeta_range_flags_for(
+            state->values.element_type,
+            CMETA_RANGE_SIZED | CMETA_RANGE_ORDERED | CMETA_RANGE_SORTED |
+                CMETA_RANGE_RANDOM_ACCESS | CMETA_RANGE_REUSABLE),
         .size = cstl_sequence_size,
         .next = cstl_sequence_next,
         .version = cstl_sequence_version(state),

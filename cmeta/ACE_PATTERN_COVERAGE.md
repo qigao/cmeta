@@ -92,7 +92,7 @@ Status vocabulary:
 - **Component:** [declaration](include/cmeta/component.h), [runtime](../ace/include/cmeta/configurator.h), [ServiceHost scopes](../ace/include/cmeta/service_host.h); freeze tests and generation/epoch evidence in [ACE_FREEZE.md](ACE_FREEZE.md).
 - **Reactor / Proactor:** [NativeIO public model](../native-io/include/native_io.h) + [backend implementation](../native-io/src/native_io.c) + [native tests](../native-io/tests/native_io_test.c); [CNet](../cnet/README.md). Backend-kind distinction is explicit: epoll/kqueue = readiness; IOCP/io_uring = completion. Do not create another loop.
 - **Acceptor-Connector:** [real TCP ACE conformance](../cnet/tests/cnet_ace_acceptor_connector_test.c).
-- **Active Object / Half-Sync:** [Actor conformance](../cflow/tests/cflow_actor_test.c), [TCP → Channel → Actor fixture](../cflow/cnet-adapter/tests/cflow_ace_half_sync_async_test.c), [ACE_FREEZE.md](ACE_FREEZE.md).
+- **Active Object / Half-Sync:** [Actor conformance](../cflow/tests/cflow_actor_test.c), [TCP → Channel → Actor fixture](../cflow/tests/cflow_ace_half_sync_async_test.c), [ACE_FREEZE.md](ACE_FREEZE.md).
 - **Scoped lifetime / TLS / synchronization primitives:** [CMeta scope](include/cmeta/scope.h), [thread-local CMeta façade](include/cmeta/local.h), [Platform mutex/condition/once/TLS](../platform/include/thread.h), [C11 atomics](../concurrency/include/atomic.h), [execution primitives contract](EXECUTION_PRIMITIVES.md). None alone certifies the entire corresponding ACE pattern.
 - **ACT starting point:** [NativeIO request, operation and completion identity](../native-io/include/native_io.h) and [NativeIO tests](../native-io/tests/native_io_test.c); `user_data` is a copied association value, **not** a lease or ownership transfer.
 

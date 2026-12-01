@@ -1,5 +1,9 @@
 #include <cmeta/plugin.h>
 
+CMETA_STATIC_ASSERT(
+    CMETA_REFLECTION_ABI_VERSION == UINT32_C(4),
+    "Update CMETA_PLUGIN_ABI_VERSION when CMETA_REFLECTION_ABI_VERSION changes");
+
 static bool bounded_string_valid(const char *value, size_t max_bytes) {
     size_t index;
     if (value == NULL || max_bytes == 0u) return false;
@@ -133,10 +137,14 @@ cmeta_plugin_status cmeta_plugin_manifest_validate(
 
     if (manifest == NULL)
         return CMETA_PLUGIN_INVALID_ARGUMENT;
-    if (manifest->struct_size != CMETA_PLUGIN_MANIFEST_SIZE)
+    if (manifest->struct_size <
+        offsetof(cmeta_plugin_manifest, abi_version) +
+            sizeof(manifest->abi_version))
         return CMETA_PLUGIN_INVALID_MANIFEST;
     if (manifest->abi_version != CMETA_PLUGIN_ABI_VERSION)
         return CMETA_PLUGIN_UNSUPPORTED_ABI;
+    if (manifest->struct_size != CMETA_PLUGIN_MANIFEST_SIZE)
+        return CMETA_PLUGIN_INVALID_MANIFEST;
     if (!bounded_string_valid(manifest->plugin_id, CMETA_PLUGIN_ID_MAX))
         return CMETA_PLUGIN_INVALID_MANIFEST;
     if (manifest->export_count > CMETA_PLUGIN_MAX_EXPORTS)

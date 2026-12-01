@@ -41,12 +41,15 @@ static inline stl_status hash_set_init(hash_set_t *set, size_t entry_limit) {
 static inline stl_status hash_set_from_array(hash_set_t *set,
                                              const void *keys, size_t count,
                                              size_t entry_limit) {
+  const cmeta_container_desc *kind;
   const cmeta_type_desc *type;
   stl_status status;
   if (set == NULL || set->element_type == NULL)
     return STL_INVALID_ARGUMENT;
+  kind = set->cmeta.descriptor;
   type = set->element_type;
   status = hash_set_raw_from_array(set, keys, count, type, entry_limit);
+  set->cmeta.descriptor = kind;
   set->element_type = type;
   return status;
 }

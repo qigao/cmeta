@@ -1,0 +1,89 @@
+{
+  "include": [
+    "tests/module.json"
+  ],
+  "targets": {
+    "cmeta_plugin_abi": {
+      "kind": "header_only",
+      "public": {
+        "includeDirs": [
+          "include"
+        ],
+        "deps": [
+          "cmeta_cmeta"
+        ]
+      },
+      "install": {
+        "headers": [
+          {
+            "from": "include",
+            "to": "include"
+          }
+        ]
+      }
+    },
+    "cmeta_plugin": {
+      "kind": "static",
+      "sources": {
+        "files": ["src/plugin.c", "src/plugin_registry.c"]
+      },
+      "public": {
+        "deps": [
+          "cmeta_plugin_abi"
+        ]
+      },
+      "private": {
+        "deps": [
+          "salts_core"
+        ]
+      },
+      "options": {
+        "symbolVisibility": "hidden",
+        "visibilityInlinesHidden": true
+      },
+      "install": {},
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "sources": {
+            "files": [
+              "src/plugin_windows.c"
+            ]
+          },
+          "private": {}
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "sources": {
+            "files": [
+              "src/plugin_posix.c"
+            ]
+          },
+          "private": {
+            "libs": [
+              "dl"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "sources": {
+            "files": [
+              "src/plugin_posix.c"
+            ]
+          },
+          "private": {}
+        }
+      ]
+    }
+  }
+}

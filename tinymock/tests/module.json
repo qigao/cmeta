@@ -1,0 +1,27 @@
+{
+  "forEach": [
+    {
+      "files": [
+        "tinymock_reflect_test.c",
+        "tinymock_reflect_cpp_test.cpp"
+      ],
+      "target": {
+        "kind": "executable",
+        "private": {
+          "deps": [
+            "tinymock",
+            "cmeta_executable_link_options"
+          ]
+        },
+        "test": {},
+        "when": {
+          "config": [
+            "release",
+            "asan-ubsan",
+            "tsan"
+          ]
+        }
+      }
+    }
+  ]
+}

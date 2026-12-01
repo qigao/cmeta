@@ -21,7 +21,7 @@ static void load_and_invoke(const char *path) {
     enum { INPUT = 11 };
     int input = INPUT;
     int output = 0;
-    const void *args[] = {&input};
+    void *args[] = {&input};
 
     status = cmeta_plugin_registry_load(&registry, path, &ref);
     loaded = status == CMETA_PLUGIN_OK;
@@ -84,5 +84,21 @@ suite("Windows Plugin explicit-path dependency admission") {
         directory_cookie = AddDllDirectory(REGISTERED_DEPENDENCY_DIR);
         check_not_null(directory_cookie);
         load_and_invoke(REGISTERED_PLUGIN_PATH);
+    }
+
+    it("rejects unregistered external dependency directory, NTFS streams, and bare drive") {
+        check_equal(cmeta_plugin_registry_load(
+                        &registry, REGISTERED_PLUGIN_PATH, &ref),
+                    CMETA_PLUGIN_LOAD_FAILED);
+        check_equal(cmeta_plugin_registry_load(
+                        &registry,
+                        "private-plugin/cmeta_plugin_windows_fixture.dll:stream",
+                        &ref),
+                    CMETA_PLUGIN_INVALID_ARGUMENT);
+        check_equal(cmeta_plugin_registry_load(&registry, "C:", &ref),
+                    CMETA_PLUGIN_INVALID_ARGUMENT);
+        check_equal(cmeta_plugin_registry_load(
+                        &registry, "C:nonexistent_drive_rel_plugin.dll", &ref),
+                    CMETA_PLUGIN_LOAD_FAILED);
     }
 }

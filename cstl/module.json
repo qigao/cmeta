@@ -1,0 +1,76 @@
+{
+  "include": [
+    "tests/module.json",
+    "benchmarks/module.json"
+  ],
+  "targets": {
+    "cmeta_cstl": {
+      "kind": "static",
+      "sources": {
+        "files": [
+          "src/associative_meta.c",
+          "src/construction_meta.c",
+          "src/generic_meta.c",
+          "src/instance_meta.c",
+          "src/bplus_tree.c",
+          "src/btree.c",
+          "src/byte_buffer.c",
+          "src/deque.c",
+          "src/hash_map.c",
+          "src/hash_set.c",
+          "src/heap.c",
+          "src/list.c",
+          "src/map.c",
+          "src/multimap.c",
+          "src/rbtree.c",
+          "src/sort.c",
+          "src/set.c",
+          "src/vec.c"
+        ]
+      },
+      "public": {
+        "includeDirs": [
+          "include"
+        ],
+        "deps": [
+          "cmeta_cmeta"
+        ]
+      },
+      "options": {
+        "symbolVisibility": "hidden",
+        "visibilityInlinesHidden": true
+      },
+      "install": {
+        "headers": [
+          {
+            "from": "include/cstl",
+            "to": "include/cstl"
+          },
+          {
+            "from": "include/cstl.h",
+            "to": "include"
+          }
+        ]
+      }
+    },
+    "cmeta_cstl_stream": {
+      "kind": "static",
+      "sources": {
+        "files": [
+          "src/cflow_backend.c"
+        ]
+      },
+      "public": {
+        "deps": [
+          "cmeta_cstl",
+          "cmeta_cflow"
+        ]
+      },
+      "options": {
+        "symbolVisibility": "hidden",
+        "visibilityInlinesHidden": true
+      },
+      "install": {}
+    }
+  }
+}

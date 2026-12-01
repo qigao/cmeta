@@ -1,6 +1,6 @@
 # Salts Plugin
 
-`CMeta::Plugin` is the Salts-owned dynamic-module publication and lifecycle
+`cmeta_plugin` is the Salts-owned dynamic-module publication and lifecycle
 runtime built directly on canonical CMeta semantics.
 
 Plugin and CFlow are independent capabilities. Plugin owns module publication,
@@ -23,8 +23,8 @@ API set 和重定向规则仍适用，这些标志不提供模块隔离或签名
 Plugin/CMeta ABI、registry 状态归属、lease 和停止／卸载顺序保持不变。
 相对主插件路径仍以调用时的当前目录解析；宿主仍负责验证主插件路径和目录来源。
 
-正式测试 `cmeta_plugin_windows_search_test` 放在 `plugin/tests`，由 `BUILD_TESTS`
-和 Windows 平台条件控制，不依赖可选 CMetaNative。真实测试 DLL 覆盖同目录依赖、
+正式测试 `cmeta_plugin_windows_search_test` 由 `plugin/tests/module.json` 注册，
+在 Windows 的测试 preset 中运行。真实测试 DLL 覆盖同目录依赖、
 绝对／相对主插件路径，以及 `AddDllDirectory` 显式注册的独立依赖目录。
 测试通过 canonical Function ABI 验证后调用依赖函数，并按 lease → stop → quiescent → unload
 清理；注册目录仅在该测试进程存活期间使用，卸载后移除。
@@ -63,7 +63,7 @@ CMETA_PLUGIN_DECLARE(math_plugin, "example.math", (1u,0u,0u),
     MATH_EXPORTS, CMETA_PLUGIN_PASSIVE());
 ```
 
-以普通 DSO target 编译该源文件并链接 `CMeta::PluginABI`。安装 SDK 与 in-tree
+以普通 DSO target 编译该源文件并链接 `cmeta_plugin_abi`。安装 SDK 与 in-tree
 使用相同头文件和声明。每个 DSO 在一个 TU 中声明一次 query。
 
 `CMETA_PLUGIN_DECLARE(name,id,version,exports,lifecycle)` 的参数为：本地符号前缀、
@@ -106,22 +106,12 @@ C 使用静态初始化的 const export 表。C++17 使用显式 CMeta `AsAbi` �
 跨 TU 聚合通过可选 `<cmeta/plugin_linker.h>` 显式启用；lease 作用域入口见下文。
 普通声明继续以生成的静态数组为参考表示。
 
-正式验证包含 `cmeta_plugin_declaration_test`、C++ 同源用例、空导出的 passive/managed 用例、
-C/C++ 编译失败用例、已有 loader/lifecycle 回归，以及 `cmeta/tests/installed`
-内的已安装 SDK 声明测试。
-
-本地复验使用仓库 preset。在 VS x64 开发环境中设置 README 要求的两个 Windows triplet
-环境变量后执行以下命令，使用 MSVC：
+本地通过 [Slate 测试配置](../README.md#build-and-test-with-slate) 复验 loader、registry
+和 UTF-8 路径等正式用例。Windows MSVC 示例：
 
 ```powershell
-cmake --preset win-dev-user -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF -DBUILD_EXAMPLES=OFF
-cmake --build --preset win-dev-user
-ctest --preset win-dev-user -R "(^(cmeta_(pp|const|flags|layout|interface)_|cmeta_plugin_)|^cmeta_(header_cpp|function_(admission|reflection|header)|tinymock_(interface|function_auto_mock|cflow_clock_interface))_test$|^cflow_interface_reflection_test$)" --output-on-failure
+slate test --preset tests-msvc --compiler msvc --filter plugin
 ```
-
-安装验证先使用 `install-win-release-user` 构建 preset，再令 `CMETA_PACKAGE_ROOT` 指向
-该 profile 的安装前缀，在 `cmeta/tests/installed` 中依次执行 configure、build、test
-的 `installed-win-release` preset。负例属于 CTest 的正式编译失败测试，预期诊断出现才算通过。
 
 ## 跨 TU linker 聚合（#977）
 
@@ -172,7 +162,7 @@ query 的时间/额外空间都是 O(1)，既有 manifest validation 的复杂�
 
 ## Lease 作用域（#977）
 
-宿主包含 `<cmeta/plugin_scope.h>` 并链接 `CMeta::Plugin`。
+宿主包含 `<cmeta/plugin_scope.h>` 并链接 `cmeta_plugin`。
 C 使用 `cmeta_plugin_with_lease(registry,ref,body,context)`：
 `registry` 和 `ref` 指定已有 provider，`body` 接收借用的 const manifest 与原样 context。
 空 body 返回 `CMETA_PLUGIN_INVALID_ARGUMENT`；acquire 失败原样返回状态且不调用 body；
@@ -207,18 +197,18 @@ installed SDK 测试图，覆盖分片缺失、错误计数、ABI 拒绝、并�
 ## Targets
 
 ```text
-CMeta::PluginABI
+cmeta_plugin_abi
     -> <cmeta/plugin.h>
-    -> CMeta::CMeta
+    -> cmeta_cmeta
 
-CMeta::Plugin
-    -> CMeta::PluginABI
+cmeta_plugin
+    -> cmeta_plugin_abi
     -> Salts::Core
     -> Salts::Platform
     -> platform dynamic loader
 ```
 
-`CMeta::PluginABI` is publication-only and carries no loader/registry runtime.
+`cmeta_plugin_abi` is publication-only and carries no loader/registry runtime.
 Plugin providers can therefore publish CMeta Function/Interface exports without
 linking the host runtime.
 

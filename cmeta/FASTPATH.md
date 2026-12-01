@@ -18,7 +18,8 @@ fastpath 接口，不保留别名。原 `cmeta_fast_key_read_native` 调用改�
 `cmeta_static_native_invoke0` 改用 `cmeta_static_invoke` / `cmeta_static_invoke0`。
 直接使用原始 target-load 接口的调用方应通过 typed slot 的 `slot_load` 获取精确
 类型的函数指针。消费者移除旧配置参数并重新编译；无运行期数据迁移或新依赖。
-可选 `CMETA_BUILD_NATIVE_THUNKS` 属于独立机制，见 [NATIVE_THUNKS.md](NATIVE_THUNKS.md)。
+拆分后的静态 SDK 已退役 `CMETA_BUILD_NATIVE_THUNKS`。历史设计与测量记录见
+[NATIVE_THUNKS.md](NATIVE_THUNKS.md)。
 
 ## 状态与生命周期协议
 
@@ -70,7 +71,7 @@ O(n²)，生成声明最多支持既有的 16 个参数。它不证明提供者�
 正式 TinyTest 覆盖 gate publication、MPMC 替换、失败不修改、跨 TU metadata、
 精确 C 签名、C++ opaque 消费及 coroutine yield/resume。保留原有测试验证 acquire /
 release、错误状态和 ABI；benchmark 比较普通 branch、C 原子 key、直接调用和
-C 原子槽调用。`CMETA_BUILD_BENCHMARKS=ON` 可单独启用 CMeta benchmark graph。
+C 原子槽调用。`benchmarks` 和 `benchmarks-msvc` presets 启用 benchmark 构建图。
 结果有正确性断言，不设跨机器性能阈值。
 
 删除前在提交 `467dd000` 上使用 Windows x64 / Ryzen 9 7940HX / MSVC 19.44
@@ -88,9 +89,7 @@ Release `/O2 /Ob2`，固定一个逻辑 CPU，连续测量 5 轮，每轮 25 sam
 当前实现可在 Visual Studio x64 环境中通过 user preset 复验：
 
 ```sh
-cmake --preset win-release-user -DENABLE_TESTS=ON -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF -DCMETA_BUILD_BENCHMARKS=ON
-cmake --build --preset win-release-user --target cmeta_fastpath_benchmark
-ctest --preset win-release-user --no-tests=error -V -R '^cmeta_fastpath_benchmark$'
+slate test --preset benchmarks-msvc --compiler msvc --filter cmeta_fastpath_benchmark
 ```
 
 若需回滚，应成套恢复汇编实现、公开入口、构建配置与测试；原子槽及其存储格式

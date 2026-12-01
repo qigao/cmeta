@@ -398,52 +398,57 @@
     METHODS(TINYMOCk_INTERFACE_FIELD_ROW, I) \
   } TINYMOCk_INTERFACE_TYPE(I); \
   METHODS(TINYMOCk_INTERFACE_CALLBACK_ROW, I) \
-  static const I##_vtable TINYMOCk_INTERFACE_VTABLE(I) = { \
+  CMETA_LOCAL const I##_vtable TINYMOCk_INTERFACE_VTABLE(I) = { \
     .implementation = "tinymock:" #I, \
     .capabilities = (uint64_t)(CAPS), \
     METHODS(TINYMOCk_INTERFACE_VTABLE_ROW, I) \
   }; \
-  static inline void TINYMOCk_INTERFACE_INIT(I)(TINYMOCk_INTERFACE_TYPE(I) *mock) { \
+  CMETA_INLINE void TINYMOCk_INTERFACE_INIT(I)(TINYMOCk_INTERFACE_TYPE(I) *mock) { \
     if (!mock) return; \
-    *mock = (TINYMOCk_INTERFACE_TYPE(I)){0}; \
+    memset(mock, 0, sizeof(*mock)); \
     METHODS(TINYMOCk_INTERFACE_INIT_ROW, I) \
   } \
-  static inline void TINYMOCk_INTERFACE_DESTROY(I)(TINYMOCk_INTERFACE_TYPE(I) *mock) { \
+  CMETA_INLINE void TINYMOCk_INTERFACE_DESTROY(I)(TINYMOCk_INTERFACE_TYPE(I) *mock) { \
     if (!mock) return; \
     METHODS(TINYMOCk_INTERFACE_DESTROY_ROW, I) \
-    *mock = (TINYMOCk_INTERFACE_TYPE(I)){0}; \
+    memset(mock, 0, sizeof(*mock)); \
   } \
-  static inline I TINYMOCk_INTERFACE_AS(I)(TINYMOCk_INTERFACE_TYPE(I) *mock) { \
+  CMETA_INLINE I TINYMOCk_INTERFACE_AS(I)(TINYMOCk_INTERFACE_TYPE(I) *mock) { \
     return I##_bind(mock, &TINYMOCk_INTERFACE_VTABLE(I)); \
   } \
-  static cmeta_status TINYMOCk_INTERFACE_INIT_ZERO(I)(void *object) { \
+  CMETA_LOCAL cmeta_status TINYMOCk_INTERFACE_INIT_ZERO(I)(void *object) { \
     TINYMOCk_INTERFACE_TYPE(I) *mock = \
         (TINYMOCk_INTERFACE_TYPE(I) *)object; \
     if (!mock) return CMETA_INVALID_ARGUMENT; \
-    *mock = (TINYMOCk_INTERFACE_TYPE(I)){0}; \
+    TINYMOCk_INTERFACE_INIT(I)(mock); \
     return CMETA_OK; \
   } \
-  static void TINYMOCk_INTERFACE_RESTORE_ZERO(I)(void *object) { \
-    TINYMOCk_INTERFACE_DESTROY(I)((TINYMOCk_INTERFACE_TYPE(I) *)object); \
+  CMETA_LOCAL void TINYMOCk_INTERFACE_RESTORE_ZERO(I)(void *object) { \
+    TINYMOCk_INTERFACE_TYPE(I) *mock = \
+        (TINYMOCk_INTERFACE_TYPE(I) *)object; \
+    if (!mock) return; \
+    TINYMOCk_INTERFACE_DESTROY(I)(mock); \
+    TINYMOCk_INTERFACE_INIT(I)(mock); \
   } \
-  static void TINYMOCk_INTERFACE_MOVE_VALUE(I)(void *destination, void *source) { \
+  CMETA_LOCAL void TINYMOCk_INTERFACE_MOVE_VALUE(I)(void *destination, void *source) { \
     TINYMOCk_INTERFACE_TYPE(I) *dst = \
         (TINYMOCk_INTERFACE_TYPE(I) *)destination; \
     TINYMOCk_INTERFACE_TYPE(I) *src = \
         (TINYMOCk_INTERFACE_TYPE(I) *)source; \
     if (!dst || !src || dst == src) return; \
+    TINYMOCk_INTERFACE_DESTROY(I)(dst); \
     *dst = *src; \
-    *src = (TINYMOCk_INTERFACE_TYPE(I)){0}; \
+    TINYMOCk_INTERFACE_INIT(I)(src); \
   } \
-  static const cmeta_type_desc TINYMOCk_INTERFACE_TYPE_DESC(I) = { \
+  CMETA_LOCAL const cmeta_type_desc TINYMOCk_INTERFACE_TYPE_DESC(I) = { \
     .name = "tinymock_" #I, \
     .size = sizeof(TINYMOCk_INTERFACE_TYPE(I)), \
     .align = _Alignof(TINYMOCk_INTERFACE_TYPE(I)), \
     .kind = CMETA_T_OBJECT, \
     .pointee = NULL, .traits = NULL, .identity = NULL \
   }; \
-  static const unsigned char TINYMOCk_INTERFACE_DATA_SHAPE(I) = 0u; \
-  static const cmeta_data_construct_ops TINYMOCk_INTERFACE_CONSTRUCT_OPS(I) = { \
+  CMETA_LOCAL const unsigned char TINYMOCk_INTERFACE_DATA_SHAPE(I) = 0u; \
+  CMETA_LOCAL const cmeta_data_construct_ops TINYMOCk_INTERFACE_CONSTRUCT_OPS(I) = { \
     .struct_size = sizeof(cmeta_data_construct_ops), \
     .abi_version = CMETA_DATA_CONSTRUCT_OPS_ABI_VERSION, \
     .storage_type = &TINYMOCk_INTERFACE_TYPE_DESC(I), \
@@ -451,7 +456,7 @@
     .restore_zero = TINYMOCk_INTERFACE_RESTORE_ZERO(I), \
     .move = TINYMOCk_INTERFACE_MOVE_VALUE(I) \
   }; \
-  static const cmeta_data_desc TINYMOCk_INTERFACE_DATA_DESC(I) = { \
+  CMETA_LOCAL const cmeta_data_desc TINYMOCk_INTERFACE_DATA_DESC(I) = { \
     .struct_size = sizeof(cmeta_data_desc), \
     .abi_version = CMETA_DATA_DESC_ABI_VERSION, \
     .stable_id = "tinymock." #I ".data", \
@@ -461,7 +466,7 @@
     .shape = &TINYMOCk_INTERFACE_DATA_SHAPE(I), \
     .construct_ops = &TINYMOCk_INTERFACE_CONSTRUCT_OPS(I) \
   }; \
-  static inline const cmeta_data_desc *TINYMOCk_INTERFACE_DATA_ACCESSOR(I)(void) { \
+  CMETA_INLINE const cmeta_data_desc *TINYMOCk_INTERFACE_DATA_ACCESSOR(I)(void) { \
     return &TINYMOCk_INTERFACE_DATA_DESC(I); \
   } \
   typedef int TINYMOCk_INTERFACE_ANCHOR(I)
@@ -508,10 +513,8 @@
   (&((mock)->TINYMOCk_INTERFACE_RETURN_NAME(method)))
 
 #define TINYMOCk_INTERFACE_SET_RETURN(mock, method, value_lvalue) \
-  tinymock_cmeta_return_set( \
-      TINYMOCk_INTERFACE_METHOD_RETURN((mock), method), \
-      TINYMOCk_INTERFACE_METHOD_RETURN((mock), method)->function, \
-      &(value_lvalue))
+  tinymock_cmeta_return_set_bound( \
+      TINYMOCk_INTERFACE_METHOD_RETURN((mock), method), &(value_lvalue))
 #define TINYMOCk_INTERFACE_CLEAR_RETURN(mock, method) \
   tinymock_cmeta_return_clear(TINYMOCk_INTERFACE_METHOD_RETURN((mock), method))
 #define TINYMOCk_INTERFACE_ARG_EQUAL_TYPED( \
@@ -530,9 +533,8 @@
       TINYMOCk_INTERFACE_METHOD_HISTORY((mock), method), (call_index), \
       (param_name), (data), &(expected_lvalue), NULL, (result))
 #define TINYMOCk_INTERFACE_SET_OUT(mock, method, param_name, value_lvalue) \
-  tinymock_cmeta_actions_set_output_name( \
+  tinymock_cmeta_actions_set_output_bound_name( \
       TINYMOCk_INTERFACE_METHOD_ACTIONS((mock), method), \
-      TINYMOCk_INTERFACE_METHOD_ACTIONS((mock), method)->function, \
       (param_name), &(value_lvalue))
 #define TINYMOCk_INTERFACE_CLEAR_OUT(mock, method, param_name) \
   tinymock_cmeta_actions_clear_output_name( \

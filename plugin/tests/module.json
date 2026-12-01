@@ -1,0 +1,313 @@
+{
+  "targets": {
+    "cmeta_plugin_registry_lifetime_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "registry_lifetime_test.c",
+          "registry_lifetime_adapter.c",
+          "../src/plugin.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin_abi",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "sources": {
+            "files": [
+              "../src/plugin_windows.c"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "sources": {
+            "files": [
+              "../src/plugin_posix.c"
+            ]
+          },
+          "private": {
+            "libs": [
+              "dl"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "sources": {
+            "files": [
+              "../src/plugin_posix.c"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "PLUGIN_REGISTRY_LIFETIME_PATH": "\"$builddir/plugins/cmeta_plugin_registry_lifetime_fixture.dll\"",
+              "PLUGIN_REGISTRY_OTHER_PATH": "\"$builddir/plugins/cmeta_plugin_registry_other_fixture.dll\"",
+              "PLUGIN_REGISTRY_DUPLICATE_PATH": "\"$builddir/plugins/cmeta_plugin_registry_duplicate_fixture.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "PLUGIN_REGISTRY_LIFETIME_PATH": "\"$builddir/plugins/libcmeta_plugin_registry_lifetime_fixture.dylib\"",
+              "PLUGIN_REGISTRY_OTHER_PATH": "\"$builddir/plugins/libcmeta_plugin_registry_other_fixture.dylib\"",
+              "PLUGIN_REGISTRY_DUPLICATE_PATH": "\"$builddir/plugins/libcmeta_plugin_registry_duplicate_fixture.dylib\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "private": {
+            "defines": {
+              "PLUGIN_REGISTRY_LIFETIME_PATH": "\"$builddir/plugins/libcmeta_plugin_registry_lifetime_fixture.so\"",
+              "PLUGIN_REGISTRY_OTHER_PATH": "\"$builddir/plugins/libcmeta_plugin_registry_other_fixture.so\"",
+              "PLUGIN_REGISTRY_DUPLICATE_PATH": "\"$builddir/plugins/libcmeta_plugin_registry_duplicate_fixture.so\""
+            }
+          }
+        }
+      ],
+      "runtimeDeps": [
+        "cmeta_plugin_registry_lifetime_fixture",
+        "cmeta_plugin_registry_other_fixture",
+        "cmeta_plugin_registry_duplicate_fixture"
+      ],
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_windows_search_test": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "windows_search_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ],
+        "defines": {
+          "PRIVATE_PLUGIN_PATH": "\"$builddir/plugin-search/private-plugin/cmeta_plugin_windows_fixture.dll\"",
+          "RELATIVE_PLUGIN_PATH": "\"private-plugin/cmeta_plugin_windows_fixture.dll\"",
+          "REGISTERED_PLUGIN_PATH": "\"$builddir/plugin-search/registered-plugin/cmeta_plugin_windows_registered_fixture.dll\"",
+          "REGISTERED_DEPENDENCY_DIR": "L\"$builddir/plugin-search/private-plugin\""
+        }
+      },
+      "test": {
+        "tool": "python",
+        "args": [
+          "$moduledir/run_windows_search.py",
+          "$builddir/plugin-search",
+          "$target",
+          "${artifact:cmeta_plugin_windows_dependency}",
+          "${artifact:cmeta_plugin_windows_fixture}",
+          "${artifact:cmeta_plugin_windows_registered_fixture}"
+        ]
+      },
+      "when": {
+        "os": "windows",
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "salts_native_plugin_utf8_path": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "utf8_plugin_path_test.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin",
+          "salts_core",
+          "salts_tinytest",
+          "cmeta_executable_link_options"
+        ]
+      },
+      "test": {},
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_registry_lifetime_fixture": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "registry_lifetime_fixture.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin_abi"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_registry_other_fixture": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "registry_lifetime_fixture.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin_abi"
+        ],
+        "defines": {
+          "REGISTRY_LIFETIME_FIXTURE_ID": "\"test.plugin.registry.other\""
+        }
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_registry_duplicate_fixture": {
+      "kind": "cmeta_plugin",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "registry_lifetime_fixture.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin_abi"
+        ]
+      },
+      "when": {
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_windows_dependency": {
+      "kind": "shared",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "windows_dependency.c"
+        ]
+      },
+      "private": {
+        "deps": [],
+        "defines": {
+          "PLUGIN_WINDOWS_DEPENDENCY_BUILD": null
+        }
+      },
+      "when": {
+        "os": "windows",
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_windows_fixture": {
+      "kind": "shared",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "windows_fixture.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin_abi",
+          "cmeta_plugin_windows_dependency"
+        ]
+      },
+      "when": {
+        "os": "windows",
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    },
+    "cmeta_plugin_windows_registered_fixture": {
+      "kind": "shared",
+      "testOnly": true,
+      "sources": {
+        "files": [
+          "windows_fixture.c"
+        ]
+      },
+      "private": {
+        "deps": [
+          "cmeta_plugin_abi",
+          "cmeta_plugin_windows_dependency"
+        ]
+      },
+      "when": {
+        "os": "windows",
+        "config": [
+          "release",
+          "asan-ubsan",
+          "tsan"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "cmeta_executable_link_options",
+  "kind": "header_only",
+  "variants": [
+    {
+      "when": { "driver": "msvc" },
+      "public": { "linkFlags": ["/guard:cf"] }
+    }
+  ]
+}

@@ -165,7 +165,7 @@ static cmeta_status stl_byte_buffer_cmeta_read(
 static void stl_byte_buffer_cmeta_move(void *destination, void *source) {
   stl_byte_buffer *to = (stl_byte_buffer *)destination;
   stl_byte_buffer *from = (stl_byte_buffer *)source;
-  if (to == NULL || from == NULL)
+  if (to == NULL || from == NULL || to == from)
     return;
   if (to->raw.initialized)
     vec_raw_destroy_storage(&to->raw);
@@ -177,9 +177,12 @@ static void stl_byte_buffer_cmeta_move(void *destination, void *source) {
 static const cmeta_type_identity stl_byte_buffer_cmeta_identity =
     CMETA_TYPE_ID_ATOM_INIT("cstl.byte_buffer");
 
+CMETA_DEFINE_DATA_TRAITS(stl_byte_buffer, &stl_byte_buffer_cmeta_data);
+
 const cmeta_type_desc stl_byte_buffer_cmeta_type = {
     "stl_byte_buffer", sizeof(stl_byte_buffer), _Alignof(stl_byte_buffer),
-    CMETA_T_OBJECT, NULL, NULL, &stl_byte_buffer_cmeta_identity
+    CMETA_T_OBJECT, NULL, &cmeta_traits_stl_byte_buffer,
+    &stl_byte_buffer_cmeta_identity
 };
 
 const cmeta_data_buffer_shape stl_byte_buffer_cmeta_shape = {

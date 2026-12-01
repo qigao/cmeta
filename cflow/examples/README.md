@@ -13,32 +13,24 @@ copying, process-management, or benchmarking frameworks.
 
 All examples use capacity two, bounded driver steps, and a five-second terminal
 deadline. They return 77 when the requested native capability is not declared or
-cannot be initialized under the host kernel or policy. That result is a CTest
-skip with an actionable diagnostic; no example changes backend or starts a
-blocking worker as a fallback.
+cannot be initialized under the host kernel or policy. The Slate example
+runner reports the unavailable capability and accepts exit 77.
 
 ## Build and run
 
-Examples are enabled by the repository `BUILD_EXAMPLES` option and registered as
-CTest tests:
+Run the native I/O examples through the Slate `example` label:
 
 ```powershell
-cmake --preset win-release-user
-cmake --build --preset win-release-user --target cflow_native_socket_example cflow_native_pipe_example cflow_native_file_example
-ctest --preset win-release-user -R "^cflow_native_.*_example$" --output-on-failure
+slate test --preset examples-msvc --compiler msvc --label example
 ```
 
 ```sh
-cmake --preset linux-release-user
-cmake --build --preset linux-release-user --target \
-  cflow_native_socket_example cflow_native_pipe_example cflow_native_file_example
-ctest --preset linux-release-user -R '^cflow_native_.*_example$' --output-on-failure
+slate test --preset examples --compiler clang --label example
 ```
 
-On macOS use `release-mac-ninja`, `build-default-mac`, and
-`test-release-mac`. The socket and pipe examples run through explicit poll; the
-regular-file example reports that no asynchronous regular-file backend is
-declared and exits 77.
+On macOS the `examples` preset with `--compiler clang` runs socket and pipe
+examples through explicit poll. The regular-file example reports the
+unavailable backend and exits 77.
 
 ## Lifecycle and ownership
 

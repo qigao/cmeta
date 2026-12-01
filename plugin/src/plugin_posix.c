@@ -29,7 +29,8 @@ cmeta_plugin_status cmeta_plugin_platform_open(
     void *symbol;
     const char *error;
 
-    if (path == NULL || out_library == NULL || out_query == NULL)
+    if (path == NULL || path[0] == '\0' || out_library == NULL ||
+        out_query == NULL)
         return CMETA_PLUGIN_INVALID_ARGUMENT;
 
     out_library->handle = NULL;

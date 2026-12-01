@@ -1,5 +1,7 @@
 # 精确原生调用特化（#981）
 
+本文记录拆分前的设计与测量。`CMetaNative` 已从当前静态 SDK 退役。
+
 ## 边界与选择
 
 首个有限形状为 `int(int)`，以及将 `int(void *, int)` 的显式 borrowed

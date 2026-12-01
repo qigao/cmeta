@@ -253,4 +253,36 @@ suite("CSTL sequences") {
         check_equal(output, 91);
         heap_raw_destroy_storage(&heap);
     }
+
+    it("materializes semantic-zero sequence handles on reserve and vec_insert(0)") {
+        Vec(int, vec);
+        Vec(int, inserted);
+        Deque(int, deque);
+        Heap(int, heap);
+        const int value = 42;
+
+        check_null(heap_at_const(&heap, 0u));
+        check_equal(vec_reserve(&vec, 4u), STL_OK);
+        check_true(vec_capacity(&vec) >= 4u);
+        check_equal(vec_push(&vec, &value), STL_OK);
+        check_equal(*(const int *)vec_at_const(&vec, 0u), 42);
+        vec_destroy(&vec);
+
+        check_equal(vec_insert(&inserted, 0u, &value), STL_OK);
+        check_equal(vec_size(&inserted), (size_t)1u);
+        check_equal(*(const int *)vec_at_const(&inserted, 0u), 42);
+        vec_destroy(&inserted);
+
+        check_equal(deque_reserve(&deque, 4u), STL_OK);
+        check_true(deque_capacity(&deque) >= 4u);
+        check_equal(deque_push_back(&deque, &value), STL_OK);
+        check_equal(*(const int *)deque_front_const(&deque), 42);
+        deque_destroy(&deque);
+
+        check_equal(heap_reserve(&heap, 4u), STL_OK);
+        check_true(heap_capacity(&heap) >= 4u);
+        check_equal(heap_push(&heap, &value), STL_OK);
+        check_equal(*(const int *)heap_peek(&heap), 42);
+        heap_destroy(&heap);
+    }
 }

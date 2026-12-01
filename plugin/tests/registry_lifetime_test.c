@@ -208,5 +208,37 @@ suite("Plugin Registry lifetime-scoped identity") {
         check_equal(cmeta_plugin_registry_destroy(&registry),
                     CMETA_PLUGIN_OK);
     }
+
+    it("keeps a passive LOADED plugin quiescent if native close fails") {
+        const cmeta_plugin_registry_config config = {1u};
+        cmeta_plugin_registry registry = {0};
+        cmeta_plugin_ref ref = {0};
+        cmeta_plugin_lease lease = {0};
+        const cmeta_plugin_manifest *manifest = NULL;
+        cmeta_plugin_lifecycle_info info = {0};
+
+        check_equal(cmeta_plugin_registry_init(&registry, &config),
+                    CMETA_PLUGIN_OK);
+        check_equal(cmeta_plugin_registry_load(
+                        &registry, PLUGIN_REGISTRY_LIFETIME_PATH, &ref),
+                    CMETA_PLUGIN_OK);
+
+        cmeta_plugin_test_fail_close_once();
+        check_equal(cmeta_plugin_registry_unload(&registry, ref),
+                    CMETA_PLUGIN_UNLOAD_FAILED);
+        check_equal(cmeta_plugin_registry_get_lifecycle(&registry, ref, &info),
+                    CMETA_PLUGIN_OK);
+        check_equal(info.state, CMETA_PLUGIN_LIFECYCLE_QUIESCENT);
+        check_equal(cmeta_plugin_registry_start(&registry, ref),
+                    CMETA_PLUGIN_INVALID_STATE);
+        check_equal(cmeta_plugin_registry_acquire(
+                        &registry, ref, &lease, &manifest),
+                    CMETA_PLUGIN_INVALID_STATE);
+
+        check_equal(cmeta_plugin_registry_unload(&registry, ref),
+                    CMETA_PLUGIN_OK);
+        check_equal(cmeta_plugin_registry_destroy(&registry),
+                    CMETA_PLUGIN_OK);
+    }
 }
 

@@ -7,12 +7,14 @@
  * Define TINYMOCK_GENERATE_FUNCTION_OVERRIDES in the test source before
  * including this header and any production headers containing FunctionDecl.
  * The CMeta declaration extension hook replays those exact rows into external
- * replacement definitions in that test translation unit. No additional source
- * file or CMake generator is required; link the test with Salts::TinyMock.
+ * replacement definitions in that test translation unit. Link the test
+ * with the tinymock package.
  * Other translation units can include this header without the generation flag
  * to access the same mock state through TINYMOCk_FUNCTION_DECLARE.
  * In the generating test source, TINYMOCk_FUNCTION_DECLARE must follow the
  * production declarations and rejects functions without generated overrides.
+ * For selective generation, define TINYMOCK_SELECTIVE_FUNCTION_OVERRIDES and
+ * #define TINYMOCK_SELECTED_FUNCTION_<name> TINYMOCK_SELECT_FUNCTION().
  *
  *
  * Reflected wrappers use only CMeta typed history/actions/returns. Call-count
@@ -153,16 +155,21 @@
 #define TINYMOCk_FUNCTION_CLEAR_RETURN(name) \
   tinymock_cmeta_return_clear(TINYMOCk_FUNCTION_RETURN_STATE(name))
 
+#define TINYMOCK_SELECT_FUNCTION() ~, 1
+
 #if defined(TINYMOCK_GENERATE_FUNCTION_OVERRIDES)
 
 #define TINYMOCk_PP_SECOND_(a, b, ...) b
 #define TINYMOCk_PP_PROBE_() ~, 1
 #define TINYMOCk_PP_IS_PROBE_(...) TINYMOCk_PP_SECOND_(__VA_ARGS__, 0, 0)
-#define TINYMOCk_RETURN_VOID_MARK_void TINYMOCk_PP_PROBE_()
+#define TINYMOCk_RETURN_VOID_MARK_void ~, 1,
 #define TINYMOCk_RETURN_IS_VOID_(type) \
   TINYMOCk_PP_IS_PROBE_(TINYMOCk_CAT(TINYMOCk_RETURN_VOID_MARK_, type))
-#define TINYMOCk_RETURN_SELECT_(prefix, type) \
-  TINYMOCk_CAT(prefix, TINYMOCk_RETURN_IS_VOID_(type))
+#define TINYMOCk_ABI_VOID_MARK_CMETA_ABI_VOID TINYMOCk_PP_PROBE_()
+#define TINYMOCk_ABI_IS_VOID_(carrier) \
+  TINYMOCk_PP_IS_PROBE_(TINYMOCk_CAT(TINYMOCk_ABI_VOID_MARK_, carrier))
+#define TINYMOCk_ABI_SELECT_(prefix, carrier) \
+  TINYMOCk_CAT(prefix, TINYMOCk_ABI_IS_VOID_(carrier))
 
 #define TINYMOCk_FUNCTION_SELECTED_MARK_(name) \
   TINYMOCk_CAT(TINYMOCK_SELECTED_FUNCTION_, name)
@@ -254,25 +261,32 @@
   TINYMOCk_FUNCTION_PARAM_ADMIT_APPLY(function_name, row);
 
 #define TINYMOCk_FUNCTION_ADMIT_PARAMS(function_name, ...) \
+  _Static_assert( \
+      CMETA_PP_NARG(__VA_ARGS__) <= TINYMOCk_MAX_ARGS, \
+      "TinyMock auto-mock function " #function_name \
+      " parameter count exceeds TINYMOCk_MAX_ARGS"); \
   CMETA_PP_FOR_EACH_A( \
       TINYMOCk_FUNCTION_PARAM_ADMIT_ROW, function_name, __VA_ARGS__)
 
-#define TINYMOCk_FUNCTION_VALUE_RETURN_ADMIT(return_abi_carrier, name) \
+#define TINYMOCk_FUNCTION_VALUE_RETURN_ADMIT(return_type, return_abi_carrier, name) \
   _Static_assert( \
-      (return_abi_carrier) != CMETA_ABI_VOID, \
-      "TinyMock auto-mock return for " #name \
-      " uses CMETA_ABI_VOID with a non-literal void spelling; use literal void"); \
+      !CMETA_TYPE_IS_VOID(return_type), \
+      "TinyMock auto-mock void return for " #name \
+      " must use CMETA_ABI_VOID"); \
   _Static_assert( \
       (return_abi_carrier) == CMETA_ABI_SCALAR || \
       (return_abi_carrier) == CMETA_ABI_OBJECT_POINTER || \
       (return_abi_carrier) == CMETA_ABI_AGGREGATE || \
       (return_abi_carrier) == CMETA_ABI_FUNCTION_POINTER || \
-      (return_abi_carrier) == CMETA_ABI_ENUM || \
-      (return_abi_carrier) == CMETA_ABI_VOID, \
+      (return_abi_carrier) == CMETA_ABI_ENUM, \
       "TinyMock auto-mock return for " #name \
       " uses an unsupported or unspecified ABI carrier")
 
-#define TINYMOCk_FUNCTION_VOID_RETURN_ADMIT(return_abi_carrier, name) \
+#define TINYMOCk_FUNCTION_VOID_RETURN_ADMIT(return_type, return_abi_carrier, name) \
+  _Static_assert( \
+      CMETA_TYPE_IS_VOID(return_type) && TINYMOCk_RETURN_IS_VOID_(return_type), \
+      "TinyMock auto-mock CMETA_ABI_VOID return for " #name \
+      " requires literal void spelling"); \
   _Static_assert( \
       (return_abi_carrier) == CMETA_ABI_VOID, \
       "TinyMock auto-mock void return for " #name \
@@ -339,7 +353,7 @@
 
 #define TINYMOCk_FUNCTION_DECL_ABI_EXTENSION_0( \
     contract, return_type, return_desc, return_abi_carrier, name, ...) \
-  TINYMOCk_FUNCTION_VALUE_RETURN_ADMIT(return_abi_carrier, name); \
+  TINYMOCk_FUNCTION_VALUE_RETURN_ADMIT(return_type, return_abi_carrier, name); \
   TINYMOCk_FUNCTION_ADMIT_PARAMS(name, __VA_ARGS__) \
   TINYMOCk_FUNCTION_DEFINE_STATE(name) \
   return_type name( \
@@ -362,7 +376,7 @@
 
 #define TINYMOCk_FUNCTION_DECL_ABI_EXTENSION_1( \
     contract, return_type, return_desc, return_abi_carrier, name, ...) \
-  TINYMOCk_FUNCTION_VOID_RETURN_ADMIT(return_abi_carrier, name); \
+  TINYMOCk_FUNCTION_VOID_RETURN_ADMIT(return_type, return_abi_carrier, name); \
   TINYMOCk_FUNCTION_ADMIT_PARAMS(name, __VA_ARGS__) \
   TINYMOCk_FUNCTION_DEFINE_STATE(name) \
   return_type name( \
@@ -388,7 +402,7 @@
 #define TINYMOCk_FUNCTION_DECL_ABI_SELECTED_1( \
     contract, return_type, return_desc, return_abi_carrier, name, ...) \
   TINYMOCk_FUNCTION_SELECTION_WITNESS(name) \
-  TINYMOCk_RETURN_SELECT_(TINYMOCk_FUNCTION_DECL_ABI_EXTENSION_, return_type)( \
+  TINYMOCk_ABI_SELECT_(TINYMOCk_FUNCTION_DECL_ABI_EXTENSION_, return_abi_carrier)( \
       contract, return_type, return_desc, return_abi_carrier, name, __VA_ARGS__)
 
 #define TINYMOCk_FUNCTION_DECL_ABI_EXTENSION( \
@@ -399,7 +413,7 @@
 
 #define TINYMOCk_FUNCTION0_DECL_ABI_EXTENSION_0( \
     contract, return_type, return_desc, return_abi_carrier, name) \
-  TINYMOCk_FUNCTION_VALUE_RETURN_ADMIT(return_abi_carrier, name); \
+  TINYMOCk_FUNCTION_VALUE_RETURN_ADMIT(return_type, return_abi_carrier, name); \
   TINYMOCk_FUNCTION_DEFINE_STATE(name) \
   return_type name(void) { \
     TINYMOCk_ASSERT( \
@@ -417,7 +431,7 @@
 
 #define TINYMOCk_FUNCTION0_DECL_ABI_EXTENSION_1( \
     contract, return_type, return_desc, return_abi_carrier, name) \
-  TINYMOCk_FUNCTION_VOID_RETURN_ADMIT(return_abi_carrier, name); \
+  TINYMOCk_FUNCTION_VOID_RETURN_ADMIT(return_type, return_abi_carrier, name); \
   TINYMOCk_FUNCTION_DEFINE_STATE(name) \
   return_type name(void) { \
     TINYMOCk_ASSERT( \
@@ -438,7 +452,7 @@
 #define TINYMOCk_FUNCTION0_DECL_ABI_SELECTED_1( \
     contract, return_type, return_desc, return_abi_carrier, name) \
   TINYMOCk_FUNCTION_SELECTION_WITNESS(name) \
-  TINYMOCk_RETURN_SELECT_(TINYMOCk_FUNCTION0_DECL_ABI_EXTENSION_, return_type)( \
+  TINYMOCk_ABI_SELECT_(TINYMOCk_FUNCTION0_DECL_ABI_EXTENSION_, return_abi_carrier)( \
       contract, return_type, return_desc, return_abi_carrier, name)
 
 #define TINYMOCk_FUNCTION0_DECL_ABI_EXTENSION( \

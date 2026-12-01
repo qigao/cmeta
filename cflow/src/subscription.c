@@ -1556,17 +1556,47 @@ void cflow_subscription_close(cflow_subscription *run) {
     }
     sync_mutex_unlock(&run_lifecycle_lock);
 
+    cflow_waitable direct_wait = {0};
+    bool direct_cancel = false;
+    bool cancel_source = false;
     sync_mutex_lock(&r->lock);
     initiate_close = !r->close_requested;
     r->close_requested = true;
+    if (initiate_close && active_pump_run != r &&
+        r->task_refs == 0u && !r->pump_running && !r->task_scheduled) {
+        direct_cancel = true;
+        if (r->waiting) {
+            direct_wait = r->active_wait;
+            r->waiting = false;
+            memset(&r->active_wait, 0, sizeof(r->active_wait));
+        }
+        if (!r->terminated) {
+            r->cancel_requested = false;
+            r->cancelled = true;
+            r->terminated = true;
+            cancel_source = true;
+        }
+    }
     sync_mutex_unlock(&r->lock);
     if (initiate_close) {
-        cflow_subscription_cancel(run);
-        cflow_publisher_bind_terminal_waker(&r->source, (cflow_waker){0});
+        if (direct_cancel) {
+            if (cflow_waitable_valid(&direct_wait))
+                cflow_waitable_cancel(&direct_wait);
+            cflow_publisher_bind_terminal_waker(&r->source, (cflow_waker){0});
+            if (cancel_source) {
+                cflow_publisher_cancel(&r->source);
+                continuations_clear(r);
+            }
+        } else {
+            cflow_subscription_cancel(run);
+            cflow_publisher_bind_terminal_waker(&r->source, (cflow_waker){0});
+        }
     }
 
     if (active_pump_run == r) return;
 
+    const bool owner_scheduler =
+        cflow_scheduler_owner_is_thread_internal(r->scheduler);
     unsigned caps = cflow_scheduler_capabilities(r->scheduler);
     for (;;) {
         size_t refs = 0;
@@ -1581,7 +1611,8 @@ void cflow_subscription_close(cflow_subscription *run) {
             sync_mutex_unlock(&r->lock);
             continue;
         }
-        if (r->task_scheduled && r->scheduled_task_id != 0u &&
+        if (!owner_scheduler && r->task_scheduled &&
+            r->scheduled_task_id != 0u &&
             r->scheduled_task_generation != cancel_attempted_generation) {
             task_id = r->scheduled_task_id;
             task_generation = r->scheduled_task_generation;
@@ -1589,9 +1620,10 @@ void cflow_subscription_close(cflow_subscription *run) {
         }
         /* Concurrent admission does not always imply an independent worker.
          * The borrowed owner Scheduler must cooperatively run queued work
-         * when close is invoked on that same owner, not wait for itself. */
+         * when close is invoked on that same owner, not wait for itself or
+         * leave unconsumed cancellation tombstones in the shared Executor. */
         if (task_id == 0u && (caps & CMETA_SCHED_CAP_CONCURRENT) &&
-            !cflow_scheduler_owner_is_thread_internal(r->scheduler)) {
+            !owner_scheduler) {
             sync_cond_wait(&r->task_cv, &r->lock);
             sync_mutex_unlock(&r->lock);
             continue;
@@ -1606,7 +1638,11 @@ void cflow_subscription_close(cflow_subscription *run) {
                 pump_task_cancel(r);
             continue;
         }
-        (void)cflow_scheduler_run_until_idle(r->scheduler, 0);
+        if (owner_scheduler) {
+            (void)cflow_scheduler_run_one(r->scheduler);
+        } else {
+            (void)cflow_scheduler_run_until_idle(r->scheduler, 0);
+        }
     }
 
     sync_mutex_lock(&run_lifecycle_lock);

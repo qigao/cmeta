@@ -1,6 +1,7 @@
 #ifndef CSTL_H
 #define CSTL_H
 
+#include <cstl/allocator.h>
 #include <cstl/bplus_tree.h>
 #include <cstl/btree.h>
 #include <cstl/byte_buffer.h>
@@ -16,6 +17,7 @@
 #include <cstl/sort.h>
 #include <cstl/stack.h>
 #include <cstl/vec.h>
+#include <cstl/vec_alloc.h>
 #include <cstl/typed.h>
 
 #endif /* CSTL_H */

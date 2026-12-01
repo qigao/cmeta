@@ -127,7 +127,12 @@ typedef struct cflow_actor_ref {
  *
  * `machine_status` is `CFLOW_MACHINE_INSTANCE_OK` unless the returned status is
  * `CFLOW_ACTOR_MACHINE_REJECTED`, when it preserves the exact Machine rejection.
- * The scheduler must be valid and advertise `CMETA_SCHED_CAP_CONCURRENT`.
+ * The scheduler must either advertise `CMETA_SCHED_CAP_CONCURRENT` or be an
+ * owner-bound delayed Scheduler (`cflow_scheduler_owner_bind_delayed`) paired
+ * with an owner-affine Machine Executor on the same captured owner thread.
+ * When bound to an owner-only delayed Scheduler, `cflow_actor_start`,
+ * `cflow_actor_ref_try_send`, `cflow_actor_request_stop`, and
+ * `cflow_actor_destroy` are restricted to that captured owner thread.
  */
 cflow_actor_init_result cflow_actor_init(
     cflow_actor *actor, const cflow_actor_config *config);
@@ -137,7 +142,10 @@ cflow_actor_init_result cflow_actor_init(
  *
  * `statechart_status` is `CFLOW_STATECHART_INSTANCE_OK` unless status is
  * `CFLOW_ACTOR_STATECHART_REJECTED`, when the exact instance rejection is
- * preserved. The scheduler must be concurrent. Initialization may execute
+ * preserved. The scheduler must either advertise `CMETA_SCHED_CAP_CONCURRENT`
+ * or be an owner-bound delayed Scheduler paired with an owner-affine
+ * Statechart Executor on the same captured owner thread (restricting start,
+ * send, stop, and destroy to that owner thread). Initialization executes
  * Statechart initial stabilization before returning, as specified by the
  * embedded instance configuration.
  */
@@ -158,6 +166,9 @@ cflow_actor_status cflow_actor_request_stop(cflow_actor *actor);
  * Block until `STOPPED` or `FAILED` and the terminal user callback
  * (on_done/on_error, if any) has returned. Observing STOPPED through
  * cflow_actor_current_state() alone does not guarantee callback quiescence.
+ * When invoked on the captured owner thread of an owner-affine Machine or
+ * Statechart Executor or owner-bound Scheduler, this call cooperatively drives
+ * bounded owner steps until this Actor settles.
  *
  * This control-plane call must not run from a Machine/Statechart guard or
  * action, Actor sink callback, scheduler worker callback, or concurrently with

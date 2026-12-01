@@ -92,7 +92,7 @@ static size_t message_count = QUICK_MESSAGES;
 static size_t sample_count = QUICK_SAMPLES;
 static tstr title;
 static tlog_t *metrics_logger;
-static cmeta_log_sink_t *metrics_sink;
+static log_sink_t *metrics_sink;
 
 /* O(payload bytes), O(1) scratch; exactly the same checksum in all modes. */
 static completion process_payload(const void *data, size_t bytes) {
@@ -559,9 +559,9 @@ static void report_case(void) {
     check_true(cflow_mailbox_get_stats(&context->mailbox, &stats));
     metrics_logger = tlog_create(NULL);
     check_not_null(metrics_logger);
-    const cmeta_console_sink_opts_t options = {
+    const console_sink_opts_t options = {
         .output = stdout, .use_colors = 0, .pattern = "{message}"};
-    metrics_sink = cmeta_sink_console_create(&options);
+    metrics_sink = sink_console_create(&options);
     check_not_null(metrics_sink);
     check_equal(tlog_add_sink(metrics_logger, metrics_sink), 0);
     metrics_sink = NULL; /* Ownership transferred only after success. */
@@ -587,7 +587,7 @@ suite("ACE CPU payload throughput, bounded admission to verified completion") {
     }
     after_each() {
         destroy_case();
-        cmeta_sink_destroy(metrics_sink);
+        sink_destroy(metrics_sink);
         metrics_sink = NULL;
         tlog_destroy(metrics_logger);
         metrics_logger = NULL;
