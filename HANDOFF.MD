@@ -112,3 +112,14 @@
   目标成功链接解压后的 MSVC SDK。
 - MSVC 的 `benchmarks-msvc` 和 `examples-msvc` 分别通过 7 项和 3 项。
   CI 矩阵包含 Linux、macOS、Android 和 Windows ARM64 MSVC，本次未执行这些作业。
+
+### 0.1.13 发布验证的工具链要求
+
+- [首轮 Slate CI](https://github.com/qigao/cmeta/actions/runs/46680773800) 中，
+  Linux 和 macOS 在构建 CNet 测试 SDK 时失败。Slate 0.1.21 将归档参数放入
+  响应文件，Linux runner 的 `gcc-ar` 和 macOS 的系统 `ar` 拒绝该调用。
+  两个项目的原生 POSIX 图明确选用 `llvm-ar`。Linux CI 安装 `llvm`，
+  macOS CI 将 Homebrew 的 `llvm-ar` 放入 `PATH`，继续用 Apple Clang 编译。
+- Windows ARM64 MSVC 在 CNet 的 `reed` 目标编译 SIMDe 时找不到 C11
+  atomic fence 声明。该目标的 CI 编译参数补充 `/FIstdatomic.h`。
+  完整验证使用 `native-sdk-release.yml` 的十二项矩阵。

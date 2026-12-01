@@ -184,10 +184,17 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ninja-build pkgconf libpipewire-0.3-dev libx11-dev libxext-dev
-      - name: Install Ninja and pkgconf on macOS
+          sudo apt-get install --yes --no-install-recommends ninja-build pkgconf llvm libpipewire-0.3-dev libx11-dev libxext-dev
+      - name: Install Ninja, pkgconf and llvm-ar on macOS
         if: runner.os == 'macOS'
-        run: brew install ninja pkgconf
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ninja pkgconf llvm
+          bin="$RUNNER_TEMP/cmeta-llvm-bin"
+          mkdir "$bin"
+          ln -s "$(brew --prefix llvm)/bin/llvm-ar" "$bin/llvm-ar"
+          echo "$bin" >> "$GITHUB_PATH"
       - name: Select the Android NDK toolchain
         if: startsWith(matrix.platform, 'android-')
         run: '"ANDROID_NDK_TOOLCHAIN_DIR=$env:ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64" >> $env:GITHUB_ENV'

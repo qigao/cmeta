@@ -36,7 +36,7 @@ See [Install and consume the SDK](#install-and-consume-the-sdk) for downstream u
 
 ## Upstream dependency versions
 
-CMeta 0.1.12 selects SaltsBase 0.1.11 and vcpkg-cache 0.1.9.
+CMeta 0.1.13 selects SaltsBase 0.1.11 and vcpkg-cache 0.1.9.
 The formal native test graph uses SaltsCNet 0.1.22 with the same Base SDK;
 the existing `SALTSCORE_ROOT` input selects the `SaltsCNet` package prefix.
 The CNet tests link the shared library built from that release. Production
@@ -74,7 +74,7 @@ its own prefix. CMeta's Slate build expects the Base SDK at
 `SALTS_BASE_ROOT`.
 
 CI resolves the inputs once, then distributes generated locks and verified
-archives to the matrix jobs. For 0.1.12, PR and master CI pin
+archives to the matrix jobs. For 0.1.13, PR and master CI pin
 `SALTS_BASE_VERSION=0.1.11`, `VCPKG_CACHE_VERSION=0.1.9`,
 `SALTS_CORE_VERSION=0.1.22` and
 `SALTS_CORE_REF=2fe2ba29803d874dd5106998b537d3acd55338fe` (the published
@@ -141,6 +141,7 @@ With LLVM-MinGW, set `LLVM_MINGW_ROOT` and use `--compiler llvm-mingw` with
 `tests` or `release`. The native Windows ARM64 MSVC CI profile uses
 `tests-msvc-arm64`. On Linux use `--compiler clang` or `--compiler gcc`
 with the corresponding Base SDK. On macOS use `--compiler clang`.
+Both platforms require `llvm-ar` on `PATH` for Slate's archive response files.
 `--platform` selects a configured target. Android requires
 `ANDROID_NDK_TOOLCHAIN_DIR` pointing to the NDK LLVM toolchain for the host.
 

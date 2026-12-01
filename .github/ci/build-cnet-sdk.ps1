@@ -17,6 +17,11 @@ if ($env:SLATE_COMPILER -eq 'msvc') {
   $preset.options = @{cFlags = @('/experimental:c11atomics'); runtimeLib = 'dynamic'}
   if ($env:SLATE_PLATFORM -eq 'windows-arm64') {
     $preset.options.optimization = 'none'
+    # SIMDe's ARM64 C11 fence needs the declarations from <stdatomic.h>.
+    $reedPath = Join-Path $root 'vendor/reed/module.json'
+    $reed = Get-Content -LiteralPath $reedPath -Raw | ConvertFrom-Json -AsHashtable
+    $reed.options.Add('cFlags', @('/FIstdatomic.h'))
+    $reed | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $reedPath -Encoding utf8
   }
 }
 if ($env:CI_PRESET -eq 'tsan') {
@@ -28,6 +33,19 @@ $manifestPath = Join-Path $root 'slate.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
 $manifest.presets.Add('cmeta-ci', $preset)
 $manifest | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+
+if ($IsLinux -or $IsMacOS) {
+  # Slate 0.1.21 sends the entire archive command in a response file.
+  $platformsPath = Join-Path $root 'slates/Platforms.json'
+  $platforms = Get-Content -LiteralPath $platformsPath -Raw | ConvertFrom-Json -AsHashtable
+  foreach ($candidate in $platforms.platforms[$env:SLATE_PLATFORM].toolchains) {
+    $toolchain = $platforms.toolchains[$candidate.id]
+    if ($toolchain.driver -eq $env:SLATE_COMPILER) {
+      $toolchain.ar = 'llvm-ar'
+    }
+  }
+  $platforms | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $platformsPath -Encoding utf8
+}
 
 $output = "$root/build/slate-ci"
 slate build --root $root --preset cmeta-ci --compiler $env:SLATE_COMPILER `
