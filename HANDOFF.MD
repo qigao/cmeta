@@ -122,4 +122,8 @@
   macOS CI 将 Homebrew 的 `llvm-ar` 放入 `PATH`，继续用 Apple Clang 编译。
 - Windows ARM64 MSVC 在 CNet 的 `reed` 目标编译 SIMDe 时找不到 C11
   atomic fence 声明。该目标的 CI 编译参数补充 `/FIstdatomic.h`。
-  完整验证使用 `native-sdk-release.yml` 的十二项矩阵。
+- [第二轮 Slate CI](https://github.com/qigao/cmeta/actions/runs/46684053759)
+  验证了归档器和 ARM64 修复。TSan 作业的进程级 `LD_LIBRARY_PATH` 使 Slate
+  加载了带 TSan 插桩的测试版 `libsalts.so`，因此 `slate doctor` 无法启动。
+  POSIX 库搜索路径改由 `cflow_ace_half_sync_async_test` 的测试环境声明，
+  只传给该测试进程。完整验证使用 `native-sdk-release.yml` 的十二项矩阵。

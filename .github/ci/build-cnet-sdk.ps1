@@ -57,8 +57,4 @@ slate fs copy-dir "$root/crypto/include" "$output/include"
 "SALTSCORE_ROOT=$($output.Replace('\', '/'))" >> $env:GITHUB_ENV
 if ($IsWindows) {
   "$output/bin" >> $env:GITHUB_PATH
-} elseif ($IsLinux) {
-  "LD_LIBRARY_PATH=$output/lib" >> $env:GITHUB_ENV
-} elseif ($IsMacOS) {
-  "DYLD_LIBRARY_PATH=$output/lib" >> $env:GITHUB_ENV
 }
