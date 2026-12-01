@@ -247,7 +247,8 @@
             ]
           },
           "runtimeBins": [
-            "${envPath:SALTSCORE_ROOT}/lib/libcnet.so"
+            "${envPath:SALTSCORE_ROOT}/lib/libcnet.so",
+            "${envPath:SALTSCORE_ROOT}/lib/libsalts_crypto.so"
           ]
         },
         {
@@ -260,7 +261,8 @@
             ]
           },
           "runtimeBins": [
-            "${envPath:SALTSCORE_ROOT}/lib/libcnet.dylib"
+            "${envPath:SALTSCORE_ROOT}/lib/libcnet.dylib",
+            "${envPath:SALTSCORE_ROOT}/lib/libsalts_crypto.dylib"
           ]
         }
       ],

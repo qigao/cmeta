@@ -478,12 +478,7 @@
           "cmeta_executable_link_options"
         ]
       },
-      "test": {
-        "environment": [
-          "LD_LIBRARY_PATH=${envPath:SALTSCORE_ROOT}/lib",
-          "DYLD_LIBRARY_PATH=${envPath:SALTSCORE_ROOT}/lib"
-        ]
-      },
+      "test": {},
       "variants": [
         {
           "when": {

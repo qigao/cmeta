@@ -125,5 +125,7 @@
 - [第二轮 Slate CI](https://github.com/qigao/cmeta/actions/runs/46684053759)
   验证了归档器和 ARM64 修复。TSan 作业的进程级 `LD_LIBRARY_PATH` 使 Slate
   加载了带 TSan 插桩的测试版 `libsalts.so`，因此 `slate doctor` 无法启动。
-  POSIX 库搜索路径改由 `cflow_ace_half_sync_async_test` 的测试环境声明，
-  只传给该测试进程。完整验证使用 `native-sdk-release.yml` 的十二项矩阵。
+  移除 POSIX 工作流的库搜索路径后，ACE 和 CMeta 的两个 CNet 测试显示
+  `libsalts_crypto.so` 缺失。把 Crypto 动态库加入共享 `salts_cnet` 依赖的
+  `runtimeBins`，由 Slate 为 ACE、CMeta 和 CFlow 的测试部署实际依赖。
+  完整验证使用 `native-sdk-release.yml` 的十二项矩阵。
