@@ -43,6 +43,7 @@
     "benchmarks/module.json"
   ],
   "install": {
+    "packageDeps": true,
     "headers": [
       {
         "from": "include",
@@ -52,8 +53,7 @@
     "assets": [
       {"from": "../LICENSE", "to": "share/licenses/CMeta"},
       {"from": "../NOTICE", "to": "share/licenses/CMeta"},
-      {"from": "../THIRD_PARTY_NOTICES.md", "to": "share/licenses/CMeta"},
-      {"from": "${envPath:SALTS_BASE_ROOT}/share/licenses", "to": "share/licenses"}
+      {"from": "../THIRD_PARTY_NOTICES.md", "to": "share/licenses/CMeta"}
     ]
   }
 }

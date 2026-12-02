@@ -10,6 +10,8 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
+struct cmeta_plugin_function_value_tag {};
+
 extern "C" {
 #endif
 
@@ -115,10 +117,6 @@ typedef struct cmeta_plugin_function_export {
     void *context;
     cmeta_plugin_function_invoke_fn invoke;
 } cmeta_plugin_function_export;
-
-#ifdef __cplusplus
-struct cmeta_plugin_function_value_tag {};
-#endif
 
 #if defined(_MSC_VER) || defined(__clang__) || defined(__GNUC__)
 #  pragma push_macro("interface")

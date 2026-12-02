@@ -36,9 +36,9 @@ See [Install and consume the SDK](#install-and-consume-the-sdk) for downstream u
 
 ## Upstream dependency versions
 
-This checkout selects SaltsBase 0.1.14 and vcpkg-cache 0.1.9. The Slate
+This checkout selects SaltsBase 0.1.16 and vcpkg-cache 0.1.9. The Slate
 project imports the installed Base package manifests.
-The formal native test graph imports the SaltsCNet 0.1.26 package manifest.
+The formal native test graph imports the released SaltsCNet 0.1.27 SDK.
 Use a CNet SDK built against the same Base SDK. Production targets use
 SaltsBase, with an API compatibility floor of Base 0.1.4.
 
@@ -67,19 +67,16 @@ python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locke
   --payload vcpkg_installed
 ```
 
-Set `VCPKG_INSTALLED_DIR` to the reported root when building the CNet test
-SDK from source. The resolver requires the published asset's SHA-256 digest.
+Set `VCPKG_INSTALLED_DIR` to the reported root. The resolver requires the
+published asset's SHA-256 digest.
 Restoration verifies the downloaded bytes and installs each version under
 its own prefix. CMeta's Slate build expects the Base SDK at
 `SALTS_BASE_ROOT`.
 
 CI resolves the inputs once, then distributes generated locks and verified
-archives to the matrix jobs. For 0.1.13, PR and master CI pin
-`SALTS_BASE_VERSION=0.1.14`, `VCPKG_CACHE_VERSION=0.1.9`,
-`SALTS_CORE_VERSION=0.1.26` and
-`SALTS_CORE_REF=1fe5e6403ff78f272691d50a1d4e9d42e3b37340` (the published
-CNet 0.1.26 source). Manual dispatch can explicitly choose another matched
-set. Release qualification uses the pinned set.
+archives to the matrix jobs. PR and master CI pin
+`SALTS_BASE_VERSION=0.1.16`, `VCPKG_CACHE_VERSION=0.1.9` and
+`SALTS_CORE_VERSION=0.1.27`. Release qualification uses this exact set.
 
 This keeps consumer version policy in the environment, asset digests in the
 upstream release, and generated restore locks in build inputs. Updating a
@@ -121,15 +118,13 @@ its stable `salts.uuid` metadata identity and 16-byte value layout.
 
 ## Build and test with Slate
 
-Install [Slate 0.1.21](https://github.com/qigao/slates-build/releases/tag/v0.1.21)
+Install [Slate 0.1.24](https://github.com/qigao/slates-build/releases/tag/v0.1.24)
 or later and Ninja. Slate reads the project's `.env` and
 uses values from the invoking environment when supplied. Set `SALTS_BASE_ROOT`
 to the installed SDK for the selected compiler and architecture. Product builds
-require the Base SDK. For tests, copy the matching Base SDK to a separate
-prefix and install CNet's `cnet` and `salts_crypto` targets there with
-`--components runtime,dev`. Point `SALTS_BASE_ROOT` and `SALTSCORE_ROOT` to this
-prefix so both packages resolve shared runtime files to the same path. Tests
-also require Python, Git and `SALTS_BASE_SOURCE_ROOT` pointing to the Git
+require the Base SDK. For tests, extract the matching published CNet SDK
+in its own prefix and point `SALTSCORE_ROOT` to it. Tests also require Python,
+Git and `SALTS_BASE_SOURCE_ROOT` pointing to the Git
 checkout at `v${SALTS_BASE_VERSION}` for the readiness test.
 
 On Windows with MSVC, set `VSDEVCMD_BAT` and run:
@@ -169,20 +164,20 @@ slate install --preset release --platform windows-x64 --compiler llvm-mingw \
 ```
 
 The installation stages public headers, static libraries, and metadata in
-`share/slate/<target>/pkg.json` and `lib/pkgconfig/`. Slate 0.1.21 resolves
-static SDK dependencies within the install prefix. The archive therefore
-includes the selected SaltsBase headers, the libraries used by CMeta, the
-Base runtime, and the license files. Use one matching SDK prefix when a
-downstream build also imports SaltsBase directly so that the link and runtime
-paths refer to the same Base artifacts.
+`share/slate/<target>/pkg.json` and `lib/pkgconfig/`. Slate 0.1.24 records
+the required Base package names and exact versions through `install.packageDeps`.
+This gives CMeta and downstream consumers one source for each Base runtime.
+Install the published Base and CMeta SDKs in separate prefixes and import the
+Base packages required by the selected CMeta targets.
 
 Set `CMETA_ROOT` to the extracted prefix. A downstream `slate.json` can import
 the ACE and provider packages directly:
 
 ```json
 {
-  "env": ["CMETA_ROOT"],
+  "env": ["SALTS_BASE_ROOT", "CMETA_ROOT"],
   "libraries": [
+    "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json",
     "${envPath:CMETA_ROOT}/share/slate/cmeta_ace/pkg.json",
     "${envPath:CMETA_ROOT}/share/slate/cmeta_provider/pkg.json"
   ]
@@ -217,11 +212,10 @@ Windows x64 and ARM64 use MSVC and LLVM-MinGW, Linux x64 and ARM64 use Clang and
 GCC, macOS ARM64 uses Clang, and Android x64 and ARM64 use the NDK. Linux x64
 also has a Clang TSan profile. ASan/UBSan presets remain available for explicit runs.
 
-`SALTS_CORE_REF` pins the source commit for the CNet test SDK. CI verifies
-the release tag resolves to that commit, builds the complete CNet product
-graph with Slate and installs the CNet test SDK into a copy of the verified
-Base SDK. Base source supplies the
-white-box test headers. Native jobs build and run the complete Slate test
+`SALTS_CORE_VERSION` selects the published CNet test SDK. CI verifies its
+producer run and restores the matching compiler, architecture and sanitizer
+profile. This replaces the CNet source build and shared SDK prefix. Base
+source supplies the white-box readiness headers. Native jobs run the complete Slate test
 graph. Android jobs cross-build and install the product SDK. CI uploads the
 SDK TAR with its input manifest, plus Ninja and test diagnostics.
 
