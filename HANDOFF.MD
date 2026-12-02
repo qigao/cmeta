@@ -1,5 +1,17 @@
 # CMeta 构建与依赖交接
 
+## 2026-12-02：原生测试导入 CNet 的 Slate SDK
+
+- Base 0.1.14 的 Windows MSVC SDK 把库和运行时的路径写进 `pkg.json`。
+  CNet 0.1.22 的手写声明使用 `bin/salts.dll`，导致构建在运行 CMeta
+  测试前失败。CNet 0.1.26 与同一 Base 版本配套，并从上游包读取这些路径。
+- CI 按固定发布提交构建 CNet，把 `cnet` 和 `salts_crypto` 安装到匹配的
+  Base SDK 副本。两份包元数据从同一位置解析共享库，Slate 可以直接部署。
+  CMeta 的 `cnet` 外部包仅在测试图中读取 CNet 安装产生的 `pkg.json`。
+- Windows x64 MSVC 和 LLVM-MinGW 均通过完整的 `slate build` 和
+  `slate test`，分别使用 `tests-msvc` 和 `tests` preset，各 123 个测试目标。
+  两套工具链使用独立的 CNet 和 CMeta 构建目录。
+
 ## 2026-11-14：CMeta 0.1.7 候选升级至 SaltsBase 0.1.8
 
 - **授权与范围**：用户明确要求升级 CMeta 至 Base 0.1.8。工作分支为
@@ -129,3 +141,15 @@
   `libsalts_crypto.so` 缺失。把 Crypto 动态库加入共享 `salts_cnet` 依赖的
   `runtimeBins`，由 Slate 为 ACE、CMeta 和 CFlow 的测试部署实际依赖。
   完整验证使用 `native-sdk-release.yml` 的十二项矩阵。
+
+## Importing the SaltsBase SDK manifests
+
+The SaltsBase 0.1.14 TinyTest package carries the current archive name.
+Slate imports the Core, NativeIO, Coroutine and TinyTest manifests and
+stages their link inputs when installing the CMeta SDK. LLVM-MinGW runtime
+files come from the same Base SDK, which gives each staged DLL one source.
+The CFlow half-sync test includes the owning thread header for `sleep_ms`.
+
+On Windows LLVM-MinGW x64, the product SDK installed with Slate 0.1.21 and
+the formal `tests` preset passed all 123 suites with the matched CNet SDK.
+The MSVC x64 product SDK also installed all nine CMeta package manifests.

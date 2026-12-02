@@ -30,7 +30,7 @@
       "include"
     ],
     "deps": [
-      "salts_core"
+      "salts"
     ]
   },
   "options": {
@@ -42,47 +42,12 @@
     "tests/module.json",
     "benchmarks/module.json"
   ],
-  "variants": [
-    {
-      "when": {"driver": "msvc"},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/salts.lib", "to": "lib"}
-        ]
-      }
-    },
-    {
-      "when": {"driver": "llvm-mingw"},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a", "to": "lib"}
-        ]
-      }
-    },
-    {
-      "when": {"os": ["linux", "android"]},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so", "to": "lib"}
-        ]
-      }
-    },
-    {
-      "when": {"os": "macos"},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib", "to": "lib"}
-        ]
-      }
-    }
-  ],
   "install": {
     "headers": [
       {
         "from": "include",
         "to": "include"
-      },
-      {"from": "${envPath:SALTS_BASE_ROOT}/include", "to": "include/salts-base"}
+      }
     ],
     "assets": [
       {"from": "../LICENSE", "to": "share/licenses/CMeta"},
