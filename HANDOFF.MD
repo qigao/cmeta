@@ -5,6 +5,11 @@
 CMeta 通过 `install.packageDeps` 导出 SaltsBase 包名和精确版本。
 发布 SDK 与 SaltsBase 安装到不同的前缀。
 
+升级到 Base 0.1.16 后，Windows LLVM-MinGW 的 C++ 测试若以
+`0xc0000135` 退出，可读取 EXE 的导入表检查 `libc++.dll` 和
+`libunwind.dll`。Base 的跨包导出把这两个文件的暂存交给消费者的
+工具链。CMeta 在对应目标架构的 `runtimeBins` 中声明两者。
+
 ## 2026-12-02：原生测试导入 CNet 的 Slate SDK
 
 - Base 0.1.14 的 Windows MSVC SDK 把库和运行时的路径写进 `pkg.json`。
