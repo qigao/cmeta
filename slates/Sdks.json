@@ -1,84 +1,12 @@
 {
-  "targets": {
-    "salts_cnet": {
-      "kind": "prebuilt",
-      "testOnly": true,
-      "public": {
-        "requiredIncludeDirs": [
-          "${envPath:SALTSCORE_ROOT}/include"
-        ],
-        "deps": [
-          "native_io"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows",
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTSCORE_ROOT}/lib/cnet.lib"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTSCORE_ROOT}/bin/cnet.dll"
-          ]
-        },
-        {
-          "when": {
-            "os": "windows",
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTSCORE_ROOT}/lib/libcnet.dll.a"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTSCORE_ROOT}/bin/cnet.dll"
-          ]
-        },
-        {
-          "when": {
-            "os": [
-              "linux",
-              "android"
-            ]
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTSCORE_ROOT}/lib/libcnet.so"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTSCORE_ROOT}/lib/libcnet.so",
-            "${envPath:SALTSCORE_ROOT}/lib/libsalts_crypto.so"
-          ]
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTSCORE_ROOT}/lib/libcnet.dylib"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTSCORE_ROOT}/lib/libcnet.dylib",
-            "${envPath:SALTSCORE_ROOT}/lib/libsalts_crypto.dylib"
-          ]
-        }
-      ],
-      "when": {
-        "config": [
-          "release",
-          "asan-ubsan",
-          "tsan"
-        ]
-      }
-    }
+  "name": "cnet",
+  "kind": "external",
+  "testOnly": true,
+  "package": {
+    "provider": "salts",
+    "file": "${envPath:SALTSCORE_ROOT}/share/slate/cnet/pkg.json"
+  },
+  "when": {
+    "config": ["release", "asan-ubsan", "tsan"]
   }
 }

@@ -382,7 +382,7 @@
           "cmeta_ace",
           "cmeta_plugin",
           "cmeta_cflow",
-          "salts_cnet",
+          "cnet",
           "salts",
           "cmeta_executable_link_options"
         ]

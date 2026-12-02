@@ -471,7 +471,7 @@
       },
       "private": {
         "deps": [
-          "salts_cnet",
+          "cnet",
           "cmeta_cflow",
           "salts",
           "tinytest",
