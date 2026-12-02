@@ -1,5 +1,10 @@
 # CMeta 构建与依赖交接
 
+## Slate 跨包依赖
+
+CMeta 通过 `install.packageDeps` 导出 SaltsBase 包名和精确版本。
+发布 SDK 与 SaltsBase 安装到不同的前缀。
+
 ## 2026-12-02：原生测试导入 CNet 的 Slate SDK
 
 - Base 0.1.14 的 Windows MSVC SDK 把库和运行时的路径写进 `pkg.json`。
