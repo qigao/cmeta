@@ -129,3 +129,15 @@
   `libsalts_crypto.so` 缺失。把 Crypto 动态库加入共享 `salts_cnet` 依赖的
   `runtimeBins`，由 Slate 为 ACE、CMeta 和 CFlow 的测试部署实际依赖。
   完整验证使用 `native-sdk-release.yml` 的十二项矩阵。
+
+## Importing the SaltsBase SDK manifests
+
+The SaltsBase 0.1.14 TinyTest package carries the current archive name.
+Slate imports the Core, NativeIO, Coroutine and TinyTest manifests and
+stages their link inputs when installing the CMeta SDK. LLVM-MinGW runtime
+files come from the same Base SDK, which gives each staged DLL one source.
+The CFlow half-sync test includes the owning thread header for `sleep_ms`.
+
+On Windows LLVM-MinGW x64, the product SDK installed with Slate 0.1.21 and
+the formal `tests` preset passed all 123 suites with the matched CNet SDK.
+The MSVC x64 product SDK also installed all nine CMeta package manifests.

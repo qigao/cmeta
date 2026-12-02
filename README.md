@@ -36,13 +36,14 @@ See [Install and consume the SDK](#install-and-consume-the-sdk) for downstream u
 
 ## Upstream dependency versions
 
-CMeta 0.1.13 selects SaltsBase 0.1.11 and vcpkg-cache 0.1.9.
+This checkout selects SaltsBase 0.1.14 and vcpkg-cache 0.1.9. The Slate
+project imports the installed Base package manifests.
 The formal native test graph uses SaltsCNet 0.1.22 with the same Base SDK;
 the existing `SALTSCORE_ROOT` input selects the `SaltsCNet` package prefix.
 The CNet tests link the shared library built from that release. Production
 targets use SaltsBase, with an API compatibility floor of Base 0.1.4.
 
-Use Base 0.1.11 to reproduce the SDK from this checkout. Build downstream
+The published CMeta 0.1.13 SDK used Base 0.1.11. Build downstream
 hosts and provider DSOs against the same SDK. SDK publication requires
 qualification of the complete CI matrix.
 
@@ -75,7 +76,7 @@ its own prefix. CMeta's Slate build expects the Base SDK at
 
 CI resolves the inputs once, then distributes generated locks and verified
 archives to the matrix jobs. For 0.1.13, PR and master CI pin
-`SALTS_BASE_VERSION=0.1.11`, `VCPKG_CACHE_VERSION=0.1.9`,
+`SALTS_BASE_VERSION=0.1.14`, `VCPKG_CACHE_VERSION=0.1.9`,
 `SALTS_CORE_VERSION=0.1.22` and
 `SALTS_CORE_REF=2fe2ba29803d874dd5106998b537d3acd55338fe` (the published
 CNet 0.1.22 source). Manual dispatch can explicitly choose another matched

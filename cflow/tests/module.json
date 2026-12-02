@@ -11,7 +11,7 @@
         "private": {
           "deps": [
             "cmeta_cflow",
-            "salts_tinytest",
+            "tinytest",
             "cmeta_executable_link_options"
           ],
           "includeDirs": [
@@ -51,7 +51,7 @@
         "private": {
           "deps": [
             "cmeta_cflow",
-            "salts_tinytest",
+            "tinytest",
             "cmeta_executable_link_options"
           ],
           "includeDirs": [
@@ -81,8 +81,8 @@
         "private": {
           "deps": [
             "cmeta_cflow",
-            "salts_core",
-            "salts_tinytest",
+            "salts",
+            "tinytest",
             "cmeta_executable_link_options"
           ],
           "includeDirs": [
@@ -120,8 +120,8 @@
         "private": {
           "deps": [
             "cmeta_cflow",
-            "salts_core",
-            "salts_tinytest",
+            "salts",
+            "tinytest",
             "cmeta_executable_link_options"
           ],
           "includeDirs": [
@@ -151,7 +151,7 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -176,7 +176,7 @@
         "deps": [
           "cmeta_cflow",
           "cmeta_cstl",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ],
         "includeDirs": [
@@ -203,7 +203,7 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ],
         "includeDirs": [
@@ -230,8 +230,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -255,8 +255,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ],
         "requiredIncludeDirs": [
@@ -303,7 +303,7 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -327,8 +327,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -352,8 +352,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -376,8 +376,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_native_io",
-          "salts_core",
+          "native_io",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -400,8 +400,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_native_io",
-          "salts_core",
+          "native_io",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -473,8 +473,8 @@
         "deps": [
           "salts_cnet",
           "cmeta_cflow",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -509,8 +509,8 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ],
         "includeDirs": [
@@ -558,9 +558,9 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_native_io",
-          "salts_core",
-          "salts_tinytest",
+          "native_io",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -583,9 +583,9 @@
       "private": {
         "deps": [
           "cmeta_cflow",
-          "salts_native_io",
-          "salts_core",
-          "salts_tinytest",
+          "native_io",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -621,7 +621,7 @@
         "deps": [
           "cflow_executor_dso_fixture",
           "cmeta_cflow",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },

@@ -45,7 +45,7 @@
       "private": {
         "deps": [
           "cmeta_plugin",
-          "salts_core"
+          "salts"
         ]
       },
       "install": {}

@@ -58,7 +58,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -82,7 +82,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -105,7 +105,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -128,7 +128,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -169,8 +169,8 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -195,8 +195,8 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -239,7 +239,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -264,7 +264,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -307,7 +307,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -330,7 +330,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -371,8 +371,8 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
-          "salts_core",
+          "tinytest",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -398,8 +398,8 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
-          "salts_core",
+          "tinytest",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -441,8 +441,8 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
-          "salts_core",
+          "tinytest",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -466,8 +466,8 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
-          "salts_core",
+          "tinytest",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -509,9 +509,9 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
-          "salts_coroutine",
-          "salts_core",
+          "tinytest",
+          "coroutine",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -535,8 +535,8 @@
         "deps": [
           "cmeta_cmeta",
           "salts_cnet",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -601,7 +601,7 @@
       "private": {
         "deps": [
           "cmeta_cmeta",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },

@@ -1,6 +1,7 @@
 #include <cflow/cflow.h>
 #include <cnet/cnet.h>
 #include <core/clock.h>
+#include <threads/threads.h>
 #include "tinytest.h"
 
 #include <stdatomic.h>

@@ -10,7 +10,7 @@
       "private": {
         "deps": [
           "cmeta_ace",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -33,7 +33,7 @@
       "private": {
         "deps": [
           "cmeta_ace",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -56,7 +56,7 @@
       "private": {
         "deps": [
           "cmeta_ace",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -121,8 +121,8 @@
       "private": {
         "deps": [
           "cmeta_ace",
-          "salts_native_io",
-          "salts_tinytest",
+          "native_io",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -183,8 +183,8 @@
       "private": {
         "deps": [
           "cmeta_ace",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -247,7 +247,7 @@
       "private": {
         "deps": [
           "cmeta_ace",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -293,8 +293,8 @@
       "private": {
         "deps": [
           "cmeta_provider",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -319,7 +319,7 @@
           "cmeta_ace",
           "cmeta_plugin",
           "cmeta_cflow",
-          "salts_core",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },
@@ -383,7 +383,7 @@
           "cmeta_plugin",
           "cmeta_cflow",
           "salts_cnet",
-          "salts_core",
+          "salts",
           "cmeta_executable_link_options"
         ]
       },

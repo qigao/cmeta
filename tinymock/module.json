@@ -14,7 +14,7 @@
       "include"
     ],
     "deps": [
-      "salts_tinytest",
+      "tinytest",
       "cmeta_cmeta"
     ]
   },
@@ -25,24 +25,6 @@
   "name": "tinymock",
   "include": [
     "tests/module.json"
-  ],
-  "variants": [
-    {
-      "when": {"driver": "msvc"},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/saltscore_tinytest.lib", "to": "lib"}
-        ]
-      }
-    },
-    {
-      "when": {"driver": ["llvm-mingw", "clang", "gcc"]},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_tinytest.a", "to": "lib"}
-        ]
-      }
-    }
   ],
   "install": {
     "headers": [
