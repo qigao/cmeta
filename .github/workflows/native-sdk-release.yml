@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       matrix: ${{ steps.inputs.outputs.matrix }}
+      shared_inputs: ${{ steps.inputs.outputs.shared_inputs }}
     env:
       GH_TOKEN: ${{ github.token }}
       VCPKG_CACHE_REPOSITORY_ROOT: ${{ github.workspace }}/build/ci-infrastructure/vcpkg-cache
@@ -64,6 +65,7 @@ jobs:
           $archive = [IO.Path]::GetFullPath('build/ci-inputs/infrastructure.tar')
           git -C $env:VCPKG_CACHE_REPOSITORY_ROOT archive --format=tar HEAD --output $archive
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "shared_inputs=cmeta-shared-inputs-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
       - name: Download and verify Slate for all runner platforms
         shell: bash
         run: |
@@ -75,7 +77,7 @@ jobs:
           (cd "$dir" && sha256sum --check --strict SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: cmeta-shared-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.inputs.outputs.shared_inputs }}
           path: build/ci-inputs
           compression-level: 0
           if-no-files-found: error
@@ -119,7 +121,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: cmeta-shared-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.prepare.outputs.shared_inputs }}
           path: build/ci-inputs
       - uses: actions/setup-python@v5
         with:
@@ -244,7 +246,7 @@ jobs:
             build/${{ matrix.sdk }}/slate/build.ninja
             build/${{ matrix.sdk }}/slate/compile_commands.json
             build/${{ matrix.sdk }}/slate-tests.log
-            build/upstream/core/build/slate-ci/compile_commands.json
+            build/test-sdks/${{ matrix.sdk }}/slate/compile_commands.json
           if-no-files-found: warn
   result:
     name: CMeta CI result
