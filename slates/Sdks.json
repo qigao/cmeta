@@ -1,10 +1,8 @@
 {
   "name": "cnet",
-  "kind": "external",
   "testOnly": true,
-  "package": {
-    "provider": "salts",
-    "file": "${envPath:SALTSCORE_ROOT}/share/slate/cnet/pkg.json"
+  "provider": {
+    "path": "${envPath:SALTSCORE_ROOT}/share/slate/cnet/pkg.json"
   },
   "when": {
     "config": ["release", "asan-ubsan", "tsan"]

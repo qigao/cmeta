@@ -122,7 +122,7 @@ its stable `salts.uuid` metadata identity and 16-byte value layout.
 
 ## Build and test with Slate
 
-Install [Slate 0.1.24](https://github.com/qigao/slates-build/releases/tag/v0.1.24)
+Install [Slate 0.1.26](https://github.com/qigao/slates-build/releases/tag/v0.1.26)
 or later and Ninja. Slate reads the project's `.env` and
 uses values from the invoking environment when supplied. Set `SALTS_BASE_ROOT`
 to the installed SDK for the selected compiler and architecture. Product builds
@@ -168,7 +168,7 @@ slate install --preset release --platform windows-x64 --compiler llvm-mingw \
 ```
 
 The installation stages public headers, static libraries, and metadata in
-`share/slate/<target>/pkg.json` and `lib/pkgconfig/`. Slate 0.1.24 records
+`share/slate/<target>/pkg.json` and `lib/pkgconfig/`. Slate records
 the required Base package names and exact versions through `install.packageDeps`.
 This gives CMeta and downstream consumers one source for each Base runtime.
 Install the published Base and CMeta SDKs in separate prefixes and import the

@@ -163,3 +163,13 @@ The CFlow half-sync test includes the owning thread header for `sleep_ms`.
 On Windows LLVM-MinGW x64, the product SDK installed with Slate 0.1.21 and
 the formal `tests` preset passed all 123 suites with the matched CNet SDK.
 The MSVC x64 product SDK also installed all nine CMeta package manifests.
+
+## SaltsBase 0.1.17 SDK migration
+
+- [The first upgrade run](https://github.com/qigao/cmeta/actions/runs/47097574986)
+  rejected the SaltsCNet 0.1.29 package with Slate 0.1.24. Use the current
+  package provider and Slate 0.1.26 for that release.
+- Base 0.1.17 exports coroutine functions in `salts` under `<coro/...>`.
+  Its Leader/Followers pool copies task descriptors and borrows payloads
+  through finalization. CFlow selects one claim per worker to preserve the
+  existing queued capacity and reads pending work from the pool snapshot.

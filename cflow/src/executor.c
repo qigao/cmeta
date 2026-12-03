@@ -432,9 +432,17 @@ static size_t pool_counter_size(int64_t value) {
     return (size_t)value;
 }
 
+static size_t pool_pending(void *self) {
+    cflow_pool_executor_state *state = (cflow_pool_executor_state *)self;
+    threadpool_stats_t stats;
+    if (!state || !state->pool) return 0u;
+    threadpool_get_stats(state->pool, &stats);
+    return pool_counter_size(stats.pending_tasks);
+}
+
 static void pool_refresh_lifecycle(cflow_pool_executor_state *state) {
     int expected = CFLOW_EXECUTOR_CLOSING;
-    if (state && state->pool && threadpool_pending(state->pool) == 0)
+    if (state && state->pool && pool_pending(state) == 0u)
         (void)atomic_compare_exchange_strong(
             &state->lifecycle, &expected, CFLOW_EXECUTOR_CLOSED);
 }
@@ -548,14 +556,6 @@ static cflow_executor_wait_status pool_control_wait_idle(void *self) {
 
 static bool pool_wait_idle(void *self) {
     return pool_control_wait_idle(self) == CFLOW_EXECUTOR_WAIT_IDLE;
-}
-
-static size_t pool_pending(void *self) {
-    cflow_pool_executor_state *state = (cflow_pool_executor_state *)self;
-    int pending;
-    if (!state || !state->pool) return 0u;
-    pending = threadpool_pending(state->pool);
-    return pending > 0 ? (size_t)pending : 0u;
 }
 
 static bool pool_control_shutdown(
@@ -765,16 +765,21 @@ bool cflow_executor_manual_init(cflow_executor *executor) {
 static bool pool_executor_init(cflow_executor *executor, size_t workers,
                                size_t capacity, bool serial) {
     cflow_pool_executor_state *state;
-    threadpool_config_t config;
+    threadpool_lf_config_t config;
     if (!executor || executor->self || executor->vtable) return false;
     if (workers == 0u || workers > (size_t)INT_MAX || capacity == 0u)
         return false;
     state = (cflow_pool_executor_state *)calloc(1, sizeof(*state));
     if (!state) return false;
-    config.num_threads = (int)workers;
-    config.queue_capacity = capacity;
-    state->pool = threadpool_create_with_config(&config);
-    if (!state->pool) {
+    config = (threadpool_lf_config_t){
+        .struct_size = sizeof(config),
+        .version = SALTS_THREADPOOL_LF_VERSION,
+        .num_threads = (int)workers,
+        .queue_capacity = capacity,
+        /* Preserve the queued limit plus one active descriptor per worker. */
+        .max_batch = 1u
+    };
+    if (threadpool_create_leader_followers(&config, &state->pool) != SALTS_OK) {
         free(state);
         return false;
     }

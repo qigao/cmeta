@@ -722,8 +722,13 @@ native_adapter_test_run_threaded_pipe_publisher(void) {
     native_adapter_test_threaded_cleanup cleanup = {0};
     native_adapter_test_publisher_result result = {.status = SALTS_OK};
     threadpool_t *publisher_pool = NULL;
-    const threadpool_config_t pool_config = {
-        1, NATIVE_ADAPTER_TEST_PUBLISHER_QUEUE_CAPACITY};
+    const threadpool_lf_config_t pool_config = {
+        .struct_size = sizeof(pool_config),
+        .version = SALTS_THREADPOOL_LF_VERSION,
+        .num_threads = 1,
+        .queue_capacity = NATIVE_ADAPTER_TEST_PUBLISHER_QUEUE_CAPACITY,
+        .max_batch = 1u
+    };
     const cflow_io_native_adapter_config adapter_config = {
         {native_adapter_test_backend(), 2u, 2u, 2u}};
     cflow_io_publisher_config source_config = {0};
@@ -793,9 +798,9 @@ native_adapter_test_run_threaded_pipe_publisher(void) {
         result.status = status;
         goto cleanup;
     }
-    publisher_pool = threadpool_create_with_config(&pool_config);
-    if (publisher_pool == NULL) {
-        result.status = SALTS_ENOMEM;
+    status = threadpool_create_leader_followers(&pool_config, &publisher_pool);
+    if (status != SALTS_OK) {
+        result.status = status;
         goto cleanup;
     }
 
@@ -804,8 +809,9 @@ native_adapter_test_run_threaded_pipe_publisher(void) {
     setup.pipes = pipes;
     setup.endpoints = endpoints;
     setup.status = SALTS_EINVAL;
-    status = threadpool_submit(
-        publisher_pool, native_adapter_test_threaded_setup_task, &setup);
+    status = threadpool_submit_task(publisher_pool, &(threadpool_task_t){
+        .run = native_adapter_test_threaded_setup_task, .arg = &setup
+    });
     native_adapter_test_keep_first_status(&result.status, status);
     if (status != SALTS_OK)
         goto cleanup;
@@ -867,8 +873,9 @@ native_adapter_test_run_threaded_pipe_publisher(void) {
         goto cleanup;
     }
     subscription_open = true;
-    status = threadpool_submit(
-        publisher_pool, native_adapter_test_threaded_drive_task, &driver);
+    status = threadpool_submit_task(publisher_pool, &(threadpool_task_t){
+        .run = native_adapter_test_threaded_drive_task, .arg = &driver
+    });
     if (status != SALTS_OK) {
         result.status = status;
         goto cleanup;
@@ -940,9 +947,9 @@ cleanup:
         cleanup.release_status[0] = SALTS_EINVAL;
         cleanup.release_status[1] = SALTS_EINVAL;
         cleanup.destroy_status = SALTS_EINVAL;
-        status = threadpool_submit(
-            publisher_pool, native_adapter_test_threaded_cleanup_task,
-            &cleanup);
+        status = threadpool_submit_task(publisher_pool, &(threadpool_task_t){
+            .run = native_adapter_test_threaded_cleanup_task, .arg = &cleanup
+        });
         native_adapter_test_keep_first_status(&result.status, status);
         if (status == SALTS_OK) {
             status = threadpool_wait_status(publisher_pool);
@@ -960,7 +967,9 @@ cleanup:
             native_adapter_test_keep_first_status(
                 &result.status, cleanup.destroy_status);
         }
-        threadpool_shutdown(publisher_pool);
+        status = threadpool_shutdown_with_policy(
+            publisher_pool, SALTS_THREADPOOL_SHUTDOWN_DRAIN);
+        native_adapter_test_keep_first_status(&result.status, status);
         threadpool_destroy(publisher_pool);
     }
     native_adapter_test_close_pipe(pipes[0]);
