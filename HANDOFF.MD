@@ -173,3 +173,7 @@ The MSVC x64 product SDK also installed all nine CMeta package manifests.
   Its Leader/Followers pool copies task descriptors and borrows payloads
   through finalization. CFlow selects one claim per worker to preserve the
   existing queued capacity and reads pending work from the pool snapshot.
+- [CFlow's cancellation test](https://github.com/qigao/cmeta/actions/runs/47098635456)
+  caught the difference between physical queue depth and work still settling.
+  Derive CFlow's queued and cancelled counts from the same Base snapshot so
+  cancellation remains observable through finalization.

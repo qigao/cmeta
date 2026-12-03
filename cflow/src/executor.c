@@ -440,9 +440,10 @@ static size_t pool_pending(void *self) {
     return pool_counter_size(stats.pending_tasks);
 }
 
-static void pool_refresh_lifecycle(cflow_pool_executor_state *state) {
+static void pool_refresh_lifecycle(cflow_pool_executor_state *state,
+                                   size_t pending) {
     int expected = CFLOW_EXECUTOR_CLOSING;
-    if (state && state->pool && pool_pending(state) == 0u)
+    if (pending == 0u)
         (void)atomic_compare_exchange_strong(
             &state->lifecycle, &expected, CFLOW_EXECUTOR_CLOSED);
 }
@@ -550,7 +551,7 @@ static cflow_executor_wait_status pool_control_wait_idle(void *self) {
         return CFLOW_EXECUTOR_WAIT_WOULD_BLOCK;
     }
     if (status != SALTS_OK) return CFLOW_EXECUTOR_WAIT_INVALID_ARGUMENT;
-    pool_refresh_lifecycle(state);
+    pool_refresh_lifecycle(state, pool_pending(state));
     return CFLOW_EXECUTOR_WAIT_IDLE;
 }
 
@@ -573,7 +574,7 @@ static bool pool_control_shutdown(
     status = threadpool_shutdown_with_policy(state->pool, pool_policy);
     if (status != SALTS_OK) return false;
     atomic_store(&state->lifecycle, CFLOW_EXECUTOR_CLOSING);
-    pool_refresh_lifecycle(state);
+    pool_refresh_lifecycle(state, pool_pending(state));
     return true;
 }
 
@@ -606,11 +607,13 @@ static bool pool_control_get_stats(void *self,
     size_t cancelled;
     if (!state || !state->pool || !out) return false;
     threadpool_get_stats(state->pool, &stats);
-    pool_refresh_lifecycle(state);
-    queued = pool_counter_size(stats.queued_tasks);
+    pool_refresh_lifecycle(state, pool_counter_size(stats.pending_tasks));
+    /* Keep claimed tasks and outstanding cancellation visible until settled. */
+    queued = pool_counter_size(stats.pending_tasks - stats.active_tasks);
     running = pool_counter_size(stats.active_tasks);
     completed = pool_counter_size(stats.completed_tasks);
-    cancelled = pool_counter_size(threadpool_cancelled(state->pool));
+    cancelled = pool_counter_size(
+        stats.submitted_tasks - stats.completed_tasks - stats.pending_tasks);
     *out = (cflow_executor_protocol_stats){
         .capacity = stats.queue_capacity,
         .accepted = pool_counter_size(stats.submitted_tasks),
