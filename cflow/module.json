@@ -61,8 +61,8 @@
     ],
     "deps": [
       "cmeta_cmeta",
-      "salts_native_io",
-      "salts_core"
+      "native_io",
+      "salts"
     ]
   },
   "private": {
@@ -79,24 +79,6 @@
     "examples/module.json"
   ],
   "variants": [
-    {
-      "when": {"driver": "msvc"},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/native_io.lib", "to": "lib"},
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/coroutine.lib", "to": "lib"}
-        ]
-      }
-    },
-    {
-      "when": {"driver": ["llvm-mingw", "clang", "gcc"]},
-      "install": {
-        "headers": [
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a", "to": "lib"},
-          {"from": "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a", "to": "lib"}
-        ]
-      }
-    },
     {
       "when": {
         "os": "windows"

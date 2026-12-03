@@ -12,8 +12,8 @@
       "private": {
         "deps": [
           "cmeta_plugin_abi",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },
@@ -120,7 +120,7 @@
       "private": {
         "deps": [
           "cmeta_plugin",
-          "salts_tinytest",
+          "tinytest",
           "cmeta_executable_link_options"
         ],
         "defines": {
@@ -160,8 +160,8 @@
       "private": {
         "deps": [
           "cmeta_plugin",
-          "salts_core",
-          "salts_tinytest",
+          "salts",
+          "tinytest",
           "cmeta_executable_link_options"
         ]
       },

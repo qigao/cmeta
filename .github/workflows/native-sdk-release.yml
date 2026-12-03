@@ -29,9 +29,9 @@ concurrency:
 env:
   SLATE_VERSION: '0.1.21'
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
-  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
-  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.22' }}
-  SALTS_CORE_REF: ${{ inputs.salts_cnet_ref || '2fe2ba29803d874dd5106998b537d3acd55338fe' }}
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.14' }}
+  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.26' }}
+  SALTS_CORE_REF: ${{ inputs.salts_cnet_ref || '1fe5e6403ff78f272691d50a1d4e9d42e3b37340' }}
 jobs:
   prepare:
     name: Download shared SDK inputs once
@@ -115,7 +115,7 @@ jobs:
         with:
           repository: qigao/salts-cnet
           ref: v${{ env.SALTS_CORE_VERSION }}
-          path: build/upstream/core
+          path: build/upstream/cnet
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -244,7 +244,7 @@ jobs:
             build/${{ matrix.sdk }}/slate/build.ninja
             build/${{ matrix.sdk }}/slate/compile_commands.json
             build/${{ matrix.sdk }}/slate-tests.log
-            build/upstream/core/build/slate-ci/compile_commands.json
+            build/test-sdks/${{ matrix.sdk }}/slate/compile_commands.json
           if-no-files-found: warn
   result:
     name: CMeta CI result

@@ -129,3 +129,11 @@
   `libsalts_crypto.so` 缺失。把 Crypto 动态库加入共享 `salts_cnet` 依赖的
   `runtimeBins`，由 Slate 为 ACE、CMeta 和 CFlow 的测试部署实际依赖。
   完整验证使用 `native-sdk-release.yml` 的十二项矩阵。
+
+### Slate SDK 导入与 CNet 测试
+
+旧 Base SDK 只有头文件和库时，Slate 无法加载 `share/slate/salts/pkg.json`。
+本 checkout 使用 Base 0.1.14 的包清单。CNet 0.1.26 的构建图通过 vcpkg
+provider 读取对应 triplet 的 c-ares 和 SIMDe。原生测试将 CNet 安装到 Base
+SDK 的副本，让两组清单引用同一份运行库。Windows x64/MSVC 已通过全部
+123 个正式测试，产品安装的 9 份包清单引用的路径均已核实。
