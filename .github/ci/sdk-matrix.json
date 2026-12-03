@@ -7,7 +7,8 @@
       "compiler": "msvc",
       "preset": "tests-msvc",
       "triplet": "x64-windows",
-      "test": true
+      "test": true,
+      "cnet_sdk": "windows-msvc-x64"
     },
     {
       "sdk": "windows-msvc-arm64",
@@ -16,7 +17,8 @@
       "compiler": "msvc",
       "preset": "tests-msvc-arm64",
       "triplet": "arm64-windows",
-      "test": true
+      "test": true,
+      "cnet_sdk": "windows-msvc-arm64"
     },
     {
       "sdk": "windows-llvm-mingw-x64",
@@ -25,7 +27,8 @@
       "compiler": "llvm-mingw",
       "preset": "tests",
       "triplet": "qigao-x64-windows-llvm-mingw",
-      "test": true
+      "test": true,
+      "cnet_sdk": "windows-x64"
     },
     {
       "sdk": "windows-llvm-mingw-arm64",
@@ -34,7 +37,8 @@
       "compiler": "llvm-mingw",
       "preset": "tests",
       "triplet": "qigao-arm64-windows-llvm-mingw",
-      "test": true
+      "test": true,
+      "cnet_sdk": "windows-arm64"
     },
     {
       "sdk": "linux-clang-x64",
@@ -43,7 +47,8 @@
       "compiler": "clang",
       "preset": "tests",
       "triplet": "x64-linux",
-      "test": true
+      "test": true,
+      "cnet_sdk": "linux-x64"
     },
     {
       "sdk": "linux-clang-x64-tsan",
@@ -52,7 +57,8 @@
       "compiler": "clang",
       "preset": "tsan",
       "triplet": "x64-linux",
-      "test": true
+      "test": true,
+      "cnet_sdk": "linux-x64-tsan"
     },
     {
       "sdk": "linux-gcc-x64",
@@ -61,7 +67,8 @@
       "compiler": "gcc",
       "preset": "tests",
       "triplet": "x64-linux",
-      "test": true
+      "test": true,
+      "cnet_sdk": "linux-gcc-x64"
     },
     {
       "sdk": "linux-clang-arm64",
@@ -70,7 +77,8 @@
       "compiler": "clang",
       "preset": "tests",
       "triplet": "arm64-linux",
-      "test": true
+      "test": true,
+      "cnet_sdk": "linux-arm64"
     },
     {
       "sdk": "linux-gcc-arm64",
@@ -79,7 +87,8 @@
       "compiler": "gcc",
       "preset": "tests",
       "triplet": "arm64-linux",
-      "test": true
+      "test": true,
+      "cnet_sdk": "linux-gcc-arm64"
     },
     {
       "sdk": "macos-clang-arm64",
@@ -88,7 +97,8 @@
       "compiler": "clang",
       "preset": "tests",
       "triplet": "arm64-osx",
-      "test": true
+      "test": true,
+      "cnet_sdk": "macos-arm64"
     },
     {
       "sdk": "android-arm64",

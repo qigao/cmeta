@@ -27,6 +27,7 @@
     "tests/module.json"
   ],
   "install": {
+    "packageDeps": true,
     "headers": [
       {
         "from": "include/*.h",

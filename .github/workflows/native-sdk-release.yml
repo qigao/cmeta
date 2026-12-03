@@ -17,21 +17,16 @@ on:
         description: Exact published SaltsCNet SDK version
         required: false
         type: string
-      salts_cnet_ref:
-        description: Exact source commit of the matching SaltsCNet SDK
-        required: false
-        type: string
 permissions:
   contents: read
 concurrency:
   group: cmeta-sdk-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
-  SLATE_VERSION: '0.1.21'
+  SLATE_VERSION: '0.1.24'
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
-  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.14' }}
-  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.26' }}
-  SALTS_CORE_REF: ${{ inputs.salts_cnet_ref || '1fe5e6403ff78f272691d50a1d4e9d42e3b37340' }}
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.16' }}
+  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.27' }}
 jobs:
   prepare:
     name: Download shared SDK inputs once
@@ -39,6 +34,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       matrix: ${{ steps.inputs.outputs.matrix }}
+      shared_inputs: ${{ steps.inputs.outputs.shared_inputs }}
     env:
       GH_TOKEN: ${{ github.token }}
       VCPKG_CACHE_REPOSITORY_ROOT: ${{ github.workspace }}/build/ci-infrastructure/vcpkg-cache
@@ -59,11 +55,12 @@ jobs:
         id: inputs
         shell: pwsh
         run: |
-          python .github/ci/sdk-inputs.py prepare
+          python .github/ci/sdk-inputs.py prepare --with-cnet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $archive = [IO.Path]::GetFullPath('build/ci-inputs/infrastructure.tar')
           git -C $env:VCPKG_CACHE_REPOSITORY_ROOT archive --format=tar HEAD --output $archive
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "shared_inputs=cmeta-shared-inputs-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
       - name: Download and verify Slate for all runner platforms
         shell: bash
         run: |
@@ -75,7 +72,7 @@ jobs:
           (cd "$dir" && sha256sum --check --strict SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: cmeta-shared-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.inputs.outputs.shared_inputs }}
           path: build/ci-inputs
           compression-level: 0
           if-no-files-found: error
@@ -110,16 +107,9 @@ jobs:
           ref: v${{ env.SALTS_BASE_VERSION }}
           path: build/upstream/base
           persist-credentials: false
-      - uses: actions/checkout@v4
-        if: matrix.test
-        with:
-          repository: qigao/salts-cnet
-          ref: v${{ env.SALTS_CORE_VERSION }}
-          path: build/upstream/cnet
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: cmeta-shared-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.prepare.outputs.shared_inputs }}
           path: build/ci-inputs
       - uses: actions/setup-python@v5
         with:
@@ -129,7 +119,7 @@ jobs:
           New-Item -ItemType Directory -Path $env:VCPKG_CACHE_REPOSITORY_ROOT -Force | Out-Null
           tar xf build/ci-inputs/infrastructure.tar -C $env:VCPKG_CACHE_REPOSITORY_ROOT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python .github/ci/sdk-inputs.py restore --profile '${{ matrix.sdk }}'
+          python .github/ci/sdk-inputs.py restore --profile '${{ matrix.sdk }}' --with-cnet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install the verified Slate CLI
         run: |
@@ -198,9 +188,6 @@ jobs:
       - name: Select the Android NDK toolchain
         if: startsWith(matrix.platform, 'android-')
         run: '"ANDROID_NDK_TOOLCHAIN_DIR=$env:ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64" >> $env:GITHUB_ENV'
-      - name: Build the explicit source-selected CNet test SDK
-        if: matrix.test
-        run: .github/ci/build-cnet-sdk.ps1
       - name: Build, test and archive CMeta with Slate
         run: |
           $ErrorActionPreference = 'Stop'
@@ -226,6 +213,7 @@ jobs:
             base_version = $env:SALTS_BASE_VERSION
             base = (Get-Content -LiteralPath "$env:SALTS_BASE_ROOT/sdk-restore-receipt.json" -Raw | ConvertFrom-Json)
             core_test_ref = $env:SALTS_CORE_REF
+            core_test_version = $env:SALTS_CORE_VERSION
             native_tests = $env:RUN_NATIVE_TESTS
           } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$stage/cmeta-sdk-manifest.json" -Encoding utf8
           $entries = @(Get-ChildItem -LiteralPath $stage -Force -Name | Sort-Object)
@@ -244,7 +232,6 @@ jobs:
             build/${{ matrix.sdk }}/slate/build.ninja
             build/${{ matrix.sdk }}/slate/compile_commands.json
             build/${{ matrix.sdk }}/slate-tests.log
-            build/test-sdks/${{ matrix.sdk }}/slate/compile_commands.json
           if-no-files-found: warn
   result:
     name: CMeta CI result

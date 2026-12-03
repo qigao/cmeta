@@ -41,6 +41,7 @@
         "visibilityInlinesHidden": true
       },
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "include/cstl",
@@ -70,7 +71,7 @@
         "symbolVisibility": "hidden",
         "visibilityInlinesHidden": true
       },
-      "install": {}
+      "install": { "packageDeps": true }
     }
   }
 }

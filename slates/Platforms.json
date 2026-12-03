@@ -111,7 +111,11 @@
       "cxx": "${env:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang++.exe",
       "ar": "${env:LLVM_MINGW_ROOT}/bin/llvm-ar.exe",
       "ld": "${env:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang++.exe",
-      "hostOs": "windows"
+      "hostOs": "windows",
+      "runtimeBins": [
+        "${envPath:LLVM_MINGW_ROOT}/x86_64-w64-mingw32/bin/libc++.dll",
+        "${envPath:LLVM_MINGW_ROOT}/x86_64-w64-mingw32/bin/libunwind.dll"
+      ]
     },
     "llvm-mingw-arm64": {
       "driver": "llvm-mingw",
@@ -120,7 +124,11 @@
       "cxx": "${env:LLVM_MINGW_ROOT}/bin/aarch64-w64-mingw32-clang++.exe",
       "ar": "${env:LLVM_MINGW_ROOT}/bin/llvm-ar.exe",
       "ld": "${env:LLVM_MINGW_ROOT}/bin/aarch64-w64-mingw32-clang++.exe",
-      "hostOs": "windows"
+      "hostOs": "windows",
+      "runtimeBins": [
+        "${envPath:LLVM_MINGW_ROOT}/aarch64-w64-mingw32/bin/libc++.dll",
+        "${envPath:LLVM_MINGW_ROOT}/aarch64-w64-mingw32/bin/libunwind.dll"
+      ]
     },
     "gcc-linux-x64": {
       "driver": "gcc",
