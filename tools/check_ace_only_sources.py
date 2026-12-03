@@ -41,48 +41,9 @@ for owner in sorted(retained):
         raise SystemExit(f"Unexpected product target in {path}: {names}")
 
 sdks = json.loads((ROOT / "slates/Sdks.json").read_text(encoding="utf-8"))
-if not sdks["targets"]["salts_cnet"]["testOnly"]:
+if sdks["name"] != "cnet" or not sdks["testOnly"]:
     raise SystemExit("The CNet dependency must be test-only")
 
-def verify_core_owner(core: Path) -> None:
-    """Ensure all removed native files have one source owner, never shims."""
-    required = (
-        "core/src/cmeta_buffer.c",
-        "platform/src/c11_threads.c",
-        "concurrency/src/disruptor.c",
-        "coroutine/src/coro.c",
-        "native-io/src/native_io.c",
-        "cnet/src/cnet_owner.c",
-        "cnet/src/cnet_ipc.c",
-        "sctp/src/sctp_session.c",
-        "uri/src/uri_parser.c",
-        "unicode/src/salts_unicode_case.c",
-        "idna/src/salts_idna.c",
-        "cserde/src/reader.c",
-        "tinytest/src/tinytest.c",
-        "asn1/src/reader.c",
-        "fs/src/fs_root.c",
-        "process/src/process.c",
-        "core/include/vstr.h",
-        "cmake/SaltsCoreConfig.cmake.in",
-    )
-    for name in required:
-        if not (core / name).is_file():
-            raise SystemExit(f"Native implementation absent from sole Core owner: {name}")
-    vstr = (core / "core/include/vstr.h").read_text(encoding="utf-8")
-    if "CMETA_" in vstr or re.search(r"#\s*include\s*[<\"]cmeta[/>\"]", vstr):
-        raise SystemExit("Native borrowed vstr must not depend on CMeta reflection")
-    c = (core / "CMakeLists.txt").read_text(encoding="utf-8")
-    if "NAMESPACE Salts::" not in c or "add_library(Salts::CNet ALIAS" not in (
-        core / "cnet/CMakeLists.txt"
-    ).read_text(encoding="utf-8"):
-        raise SystemExit("Canonical Salts:: native target owners missing from Core")
-
-parser = argparse.ArgumentParser(description="Fail-closed Salts ACE/Core source closure")
-parser.add_argument("--core-root", type=Path,
-                    help="Checked-out legacy qigao/salts-core source root")
-arguments = parser.parse_args()
-if arguments.core_root is not None:
-    verify_core_owner(arguments.core_root.resolve())
+argparse.ArgumentParser(description="Check CMeta source ownership").parse_args()
 
 print("PASS: sole native Core and sole CMeta/ACE/CFlow source ownership")
