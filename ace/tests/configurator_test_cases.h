@@ -260,6 +260,20 @@ suite("Salts static Component Configurator") {
         check_equal(order[0], (size_t)0u);
         check_equal(order[1], (size_t)1u);
 
+        /* Even internally consistent slice bounds must match TestApp's REQUIRES. */
+        instances[1].dependency_count = context.dependency_count = 0u;
+        check_equal(salts_configurator_context_start(&context), SALTS_CONFIGURATOR_INVALID_STATE);
+        check_equal(context.state, SALTS_CONFIGURATOR_CONTEXT_RESOLVED);
+        check_equal(logger.creates, 0u);
+        check_equal(app.creates, 0u);
+
+        dependencies[1] = dependencies[0];
+        instances[1].dependency_count = context.dependency_count = 2u;
+        check_equal(salts_configurator_context_start(&context), SALTS_CONFIGURATOR_INVALID_STATE);
+        check_equal(logger.creates, 0u);
+        check_equal(app.creates, 0u);
+        instances[1].dependency_count = context.dependency_count = 1u;
+
         check_equal(salts_configurator_context_start(&context), SALTS_CONFIGURATOR_OK);
         check_equal(context.state, SALTS_CONFIGURATOR_CONTEXT_ACTIVE);
         check_equal(logger.sequence, 1u);

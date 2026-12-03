@@ -939,6 +939,8 @@ suite("ServiceHost generation publication") {
         check_equal(salts_service_host_generation_drain(
             &runtime, &generation.generation),
             SALTS_SERVICE_HOST_CONFIGURATOR_ERROR);
+        check_equal(salts_service_host_generation_failure(&generation.generation)->configurator_status,
+                    SALTS_CONFIGURATOR_INVALID_STATE);
         check_equal(generation.generation.state,
                     SALTS_SERVICE_HOST_GENERATION_DRAINING);
         check_true(generation.generation.runtime_owner == &runtime);

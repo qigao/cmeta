@@ -433,34 +433,40 @@ static bool salts_configurator_activation_plan_valid(
 
     for (i = 0u; i < context->deployment_count; ++i) {
         const salts_configurator_instance *instance = &context->instances[i];
-        const salts_configurator_provider_binding *consumer =
-            salts_configurator_provider_at(context, i);
-        size_t dependency_index;
+        const cmeta_component_desc *consumer = context->deployments[i].provider->component;
+        size_t dependency_index = 0u;
+        size_t capability_index;
 
-        for (dependency_index = 0u;
-             dependency_index < instance->dependency_count;
-             ++dependency_index) {
-            const salts_configurator_dependency *dependency =
-                &context->dependencies[instance->dependency_offset + dependency_index];
+        /* Resolve emits one dependency per REQUIRES, in declaration order. */
+        for (capability_index = 0u; capability_index < consumer->capability_count;
+             ++capability_index) {
+            const cmeta_component_capability *capability = &consumer->capabilities[capability_index];
+            const salts_configurator_dependency *dependency;
             const salts_configurator_provider_binding *provider;
 
+            if (capability->role != CMETA_COMPONENT_REQUIRES)
+                continue;
+            if (dependency_index >= instance->dependency_count)
+                return false;
+            dependency = &context->dependencies[instance->dependency_offset + dependency_index];
             if (dependency->consumer_index != i ||
                 dependency->provider_index >= context->deployment_count ||
-                !cmeta_interface_desc_valid(dependency->interface_desc))
+                !cmeta_interface_desc_equal(dependency->interface_desc, capability->interface_desc))
                 return false;
             provider = salts_configurator_provider_at(
                 context, dependency->provider_index);
-            if (consumer == NULL || provider == NULL ||
+            if (provider == NULL ||
                 dependency->provider_component != provider->component ||
                 dependency->provider_instance !=
                     &context->instances[dependency->provider_index].object ||
                 dependency->provider_interfaces != provider->interfaces ||
-                !salts_configurator_requires(
-                    consumer->component, dependency->interface_desc) ||
                 !salts_configurator_provides(
                     provider->component, dependency->interface_desc))
                 return false;
+            ++dependency_index;
         }
+        if (dependency_index != instance->dependency_count)
+            return false;
     }
 
     /* A valid permutation is not sufficient: every provider must precede its

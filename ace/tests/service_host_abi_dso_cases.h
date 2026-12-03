@@ -75,13 +75,13 @@ static int abi_test_dso_run(int argc, char **argv) {
     const cmeta_plugin_status first_load =
         cmeta_plugin_registry_load(&registry, argv[1], &first);
     if (first_load != CMETA_PLUGIN_OK)
-        fprintf(stderr, "installed Provider N load: %s\n",
+        fprintf(stderr, "Provider N load failed (%s)\n",
                 cmeta_plugin_status_string(first_load));
     ABI_TEST_CHECK(first_load == CMETA_PLUGIN_OK);
     const cmeta_plugin_status next_load =
         cmeta_plugin_registry_load(&registry, argv[2], &second);
     if (next_load != CMETA_PLUGIN_OK)
-        fprintf(stderr, "installed Provider N+1 load: %s\n",
+        fprintf(stderr, "Provider N+1 load failed (%s)\n",
                 cmeta_plugin_status_string(next_load));
     ABI_TEST_CHECK(next_load == CMETA_PLUGIN_OK);
     ABI_TEST_CHECK(cmeta_plugin_registry_start(&registry, first) == CMETA_PLUGIN_OK);
@@ -158,8 +158,8 @@ static int abi_test_dso_run(int argc, char **argv) {
         &registry, second, &quiet) == CMETA_PLUGIN_OK && quiet);
     ABI_TEST_CHECK(cmeta_plugin_registry_unload(&registry, second) == CMETA_PLUGIN_OK);
     ABI_TEST_CHECK(cmeta_plugin_registry_destroy(&registry) == CMETA_PLUGIN_OK);
-    puts("Installed ServiceHost FR0 Provider DSOs: N survives bad N+1, "
-         "BUSY drain, ownership and two real unloads PASS");
+    puts("PASS ServiceHost retained N after rejecting a candidate, "
+         "drained both generations and unloaded both Provider DSOs");
     return 0;
 }
 #endif /* SALTS_ABI_TEST_DSO_SCENARIO_H */

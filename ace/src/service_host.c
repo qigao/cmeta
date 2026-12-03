@@ -888,8 +888,10 @@ salts_service_host_status salts_service_host_generation_drain(
 
     if (original_state == SALTS_SERVICE_HOST_GENERATION_DRAINING) {
         salts_configurator_context_state context_state;
-        if (!service_host_generation_storage_valid(generation))
+        if (!service_host_generation_storage_valid(generation)) {
+            configurator_status = SALTS_CONFIGURATOR_INVALID_STATE;
             goto rejected_plan;
+        }
         context_state = generation->components.state;
         /* Configurator validates its own complete graph before any callback.
          * Rejection leaves that state unchanged and retains retry authority. */
@@ -900,6 +902,7 @@ salts_service_host_status salts_service_host_generation_drain(
             goto rejected_plan;
     } else if (!salts_configurator_context_settled_internal(
                    &generation->components)) {
+        configurator_status = SALTS_CONFIGURATOR_INVALID_STATE;
         goto rejected_plan;
     }
 
@@ -935,6 +938,7 @@ rejected_plan:
     /* No lifecycle callback ran. Preserve the original DRAINING/FAILED state,
      * all storage and leases, so the owner can repair and explicitly retry. */
     sync_mutex_lock((sync_mutex_t *)&runtime->lock);
+    generation->failure.configurator_status = configurator_status;
     generation->state = original_state;
     sync_mutex_unlock((sync_mutex_t *)&runtime->lock);
     return SALTS_SERVICE_HOST_CONFIGURATOR_ERROR;
