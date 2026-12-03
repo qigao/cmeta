@@ -1,7 +1,10 @@
+extern "C" {
+#include <core/api.h>
+}
+
 #include <cmeta/service_host.h>
 #include <cmeta/plugin.h>
 #include <cmeta/service_host_abi.h>
-#include <core/api.h>
 #include <memory/buffer.h>
 #include <type_traits>
 #include <cmeta/cnet_policy.h>

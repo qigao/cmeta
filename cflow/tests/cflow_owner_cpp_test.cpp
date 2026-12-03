@@ -1,10 +1,13 @@
+extern "C" {
+#include <core/api.h>
+}
+
 #include <cflow/cflow.h>
 #include <cflow/status.h>
 #include <cmeta/cmeta.h>
 #include <native_io.h>
 #include <threads/threads.h>
 #include <core/error_codes.h>
-#include <core/api.h>
 #include <cstring>
 #include <type_traits>
 
