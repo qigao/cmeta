@@ -39,7 +39,7 @@ See [Install and consume the SDK](#install-and-consume-the-sdk) for downstream u
 This checkout selects SaltsBase 0.1.17 and vcpkg-cache 0.1.9. The Slate
 project imports the installed Base package manifests. The `salts` package
 supplies the coroutine headers and library.
-The formal native test graph imports the released SaltsCNet 0.1.29 SDK.
+The formal native test graph imports the released SaltsCNet 0.1.30 SDK.
 When building CNet from source, its Slate graph resolves c-ares and SIMDe
 through the vcpkg provider for the selected triplet. CMeta tests consume
 CNet's exported link and runtime requirements from `share/slate/cnet/pkg.json`.
@@ -80,7 +80,7 @@ its own prefix. CMeta's Slate build expects the Base SDK at
 CI resolves the inputs once, then distributes generated locks and verified
 archives to the matrix jobs. PR and master CI pin
 `SALTS_BASE_VERSION=0.1.17`, `VCPKG_CACHE_VERSION=0.1.9` and
-`SALTS_CORE_VERSION=0.1.29`. Release qualification uses this exact set.
+`SALTS_CORE_VERSION=0.1.30`. Release qualification uses this exact set.
 
 This keeps consumer version policy in the environment, asset digests in the
 upstream release, and generated restore locks in build inputs. Updating a
