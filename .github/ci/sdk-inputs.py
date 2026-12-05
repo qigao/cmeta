@@ -103,7 +103,8 @@ def prepare_cnet(profiles, acquire):
     if (manifest['schema'] != 1 or manifest['repository'] != repo
             or manifest['version'] != version or manifest['tag'] != selected['tag_name']
             or manifest['base_version'] != os.environ['SALTS_BASE_VERSION']
-            or manifest['cache_version'] != os.environ['VCPKG_CACHE_VERSION']
+            or not re.fullmatch(r'[0-9a-f]{40}', manifest['cache_source'])
+            or api('qigao/vcpkg-cache', 'commits/' + manifest['cache_source'])['sha'] != manifest['cache_source']
             or api(repo, 'commits/' + selected['tag_name'])['sha'] != manifest['commit']):
         raise ValueError('SaltsCNet release does not match the selected SDK inputs')
     producer = api(repo, f"actions/runs/{manifest['ci']['runId']}")
@@ -120,7 +121,7 @@ def restore_cnet(profile, values):
     manifest = prepared_manifest('cnet')
     if (manifest['version'] != os.environ['SALTS_CORE_VERSION']
             or manifest['base_version'] != os.environ['SALTS_BASE_VERSION']
-            or manifest['cache_version'] != os.environ['VCPKG_CACHE_VERSION']):
+            or not re.fullmatch(r'[0-9a-f]{40}', manifest['cache_source'])):
         raise ValueError('Prepared SaltsCNet inputs differ from the selected environment')
     sdk = sdk_for(manifest, profile['cnet_sdk'], 'profile')
     archive = verified_blob(sdk['sha256'], sdk['sizeBytes'])
@@ -132,7 +133,8 @@ def restore_cnet(profile, values):
     if (receipt != sdk['sdk_manifest'] or receipt['version'] != manifest['version']
             or receipt['profile'] != sdk['profile'] or receipt['source'] != manifest['commit']
             or receipt['compiler'] != profile['compiler'] or receipt['triplet'] != profile['triplet']
-            or receipt['base_version'] != manifest['base_version'] or not receipt['native_tests']):
+            or receipt['base_version'] != manifest['base_version']
+            or receipt['cache_source'] != manifest['cache_source'] or not receipt['native_tests']):
         raise ValueError('Restored SaltsCNet SDK does not match the selected profile')
     values.update(SALTSCORE_ROOT=root, SALTS_CORE_REF=manifest['commit'])
 
