@@ -1,4 +1,4 @@
-"""Prepare immutable Base/cache inputs once; restore them with shared infrastructure.
+"""Prepare verified Base and compiler inputs once; restore them with shared infrastructure.
 
 Downstream source builds may invoke this entry point from an exact CMeta ref,
 passing their own --consumer root. No product configuration downloads an SDK.
@@ -24,8 +24,7 @@ consumer = args.consumer.resolve()
 inputs = consumer / 'build/ci-inputs'
 infra = Path(os.environ['VCPKG_CACHE_REPOSITORY_ROOT']).resolve()
 reader = infra / 'scripts/restore-native-dependency.py'
-descriptors = Path(__file__).resolve().parents[2] / 'slates/dependencies'
-version_keys = ['SALTS_BASE_VERSION', 'VCPKG_CACHE_VERSION']
+version_keys = ['SALTS_BASE_VERSION']
 if args.with_cnet:
     version_keys.append('SALTS_CORE_VERSION')
 for key in version_keys:
@@ -175,19 +174,8 @@ if args.phase == 'prepare':
         acquire(sdk_asset(selected, sdk_for(manifest, profile, 'platform')))
     if args.with_cnet:
         prepare_cnet(matrix['include'], acquire)
-    for triplet in {p['triplet'] for p in matrix['include']}:
-        lock = inputs / 'locks' / (triplet + '.json')
-        run('python', reader, 'resolve-release', descriptors / (triplet + '.lock.json'),
-            '--output-lock', lock)
-        run('python', reader, 'download', lock, '--destination', inputs / 'blobs')
-    cache = release('qigao/vcpkg-cache', os.environ['VCPKG_CACHE_VERSION'])
-    for name in ('re2c', 'lemon'):
-        lock = read(descriptors / (name + '.lock.json'))
-        name_on_release = lock['source']['id'] + '.' + lock['source']['version'] + '.nupkg'
-        value = asset(cache, name_on_release)
-        if value['digest'] != 'sha256:' + lock['sha256']:
-            raise ValueError('Host tool release archive differs from package lock')
-        acquire(value)
+    source = subprocess.check_output(['git', '-C', infra, 'rev-parse', 'HEAD'], text=True).strip()
+    write(inputs / 'infrastructure.json', {'source': source})
     compiler = read(infra / 'compiler-contracts/release-obfuscation.json')['sources']['llvm-mingw']
     compiler_hosts = {profile['triplet'].split('-')[1] for profile in matrix['include']
                       if profile['triplet'].endswith('-windows-llvm-mingw')}
@@ -217,16 +205,11 @@ else:
     write(root / 'sdk-restore-receipt.json', {'version': manifest['version'],
         'profile': args.profile, 'source': manifest['commit'],
         'producer': manifest['ci']['runId'], 'sha256': sdk['sha256']})
-    destination = consumer / 'build/dependencies' / (args.prefix.lower() + 'vcpkg-' + args.profile)
-    run('python', reader, 'locked', inputs / 'locks' / (profile['triplet'] + '.json'),
-        '--destination', destination, '--payload', 'vcpkg_installed')
-    # The shared restore receipt defines the payload root.
-    receipt = read(destination / 'receipt.json')
-    values = {'SALTS_BASE_ROOT': root, 'VCPKG_INSTALLED_DIR': receipt['root']}
+    source = read(inputs / 'infrastructure.json')['source']
+    if not re.fullmatch(r'[0-9a-f]{40}', source):
+        raise ValueError('Invalid dependency infrastructure source')
+    values = {'SALTS_BASE_ROOT': root, 'VCPKG_CACHE_SOURCE': source}
     if args.with_cnet and profile['test']:
         restore_cnet(profile, values)
-    for name in ('re2c', 'lemon'):
-        lock = read(descriptors / (name + '.lock.json'))
-        values[name.upper() + '_ARCHIVE_FILE'] = inputs / 'blobs' / lock['sha256']
     environment(values)
     print(json.dumps({'profile': args.profile, 'baseSource': manifest['commit'], 'producer': manifest['ci']['runId']}))

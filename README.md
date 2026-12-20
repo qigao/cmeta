@@ -36,10 +36,10 @@ See [Install and consume the SDK](#install-and-consume-the-sdk) for downstream u
 
 ## Upstream dependency versions
 
-This checkout selects SaltsBase 0.1.17 and vcpkg-cache 0.1.9. The Slate
+This checkout selects SaltsBase 0.1.17. The Slate
 project imports the installed Base package manifests. The `salts` package
 supplies the coroutine headers and library.
-The formal native test graph imports the released SaltsCNet 0.1.31 SDK.
+The formal native test graph imports the released SaltsCNet 0.1.32 SDK.
 When building CNet from source, its Slate graph resolves c-ares and SIMDe
 through the vcpkg provider for the selected triplet. CMeta tests consume
 CNet's exported link and runtime requirements from `share/slate/cnet/pkg.json`.
@@ -50,44 +50,17 @@ The published CMeta 0.1.13 SDK used Base 0.1.11. Build downstream
 hosts and provider DSOs against the same SDK. SDK publication requires
 qualification of the complete CI matrix.
 
-Select the upstream SDK release through `VCPKG_CACHE_VERSION` in the parent
-environment (for example, by loading the local `.env`). Use the same version
-for the `VCPKG_CACHE_REPOSITORY_ROOT` checkout. Values contain the version
-without the `v` prefix; missing variables fail rather than choosing `latest`.
-The shared `resolve-release` entry point is required (not present in v0.1.2).
+Set `SALTS_BASE_ROOT` to the installed Base SDK. CI selects
+`SALTS_BASE_VERSION=0.1.17` and `SALTS_CORE_VERSION=0.1.32`. It checks out
+[vcpkg-cache master](https://github.com/qigao/vcpkg-cache/tree/master)
+once, shares the compiler inputs and SDK archives across the matrix and
+records the infrastructure commit for provenance. Local SDK preparation
+uses `VCPKG_CACHE_REPOSITORY_ROOT` for the corresponding clean checkout.
 
-The per-triplet files in `slates/dependencies/` are release descriptors. Their
-historical `.lock.json` suffix is retained; `source.kind=github-release`
-distinguishes them from generated literal URL/hash locks. Resolve the selected
-release into the build directory before restoring it:
-
-```sh
-python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" resolve-release \
-  "slates/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
-  --output-lock "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json"
-python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locked \
-  "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
-  --destination "build/dependencies/$VCPKG_TARGET_TRIPLET-$VCPKG_CACHE_VERSION" \
-  --payload vcpkg_installed
-```
-
-Set `VCPKG_INSTALLED_DIR` to the reported root. The resolver requires the
-published asset's SHA-256 digest.
-Restoration verifies the downloaded bytes and installs each version under
-its own prefix. CMeta's Slate build expects the Base SDK at
-`SALTS_BASE_ROOT`.
-
-CI resolves the inputs once, then distributes generated locks and verified
-archives to the matrix jobs. PR and master CI pin
-`SALTS_BASE_VERSION=0.1.17`, `VCPKG_CACHE_VERSION=0.1.9` and
-`SALTS_CORE_VERSION=0.1.31`. Release qualification uses this exact set.
-
-This keeps consumer version policy in the environment, asset digests in the
-upstream release, and generated restore locks in build inputs. Updating a
-release no longer requires editing a digest table for every platform. SDK
-manifests, compiler/ABI selection and product tests remain mandatory. To roll
-back, choose the previous exact release and restore into its own directory.
-
+CMeta has no direct port dependencies. Downstream builds using the shared
+[SDK helper](.github/ci/sdk-inputs.py) install their own port manifests and
+host generators. To roll back, restore the previous SDKs in separate
+prefixes and use the matching consumer revision.
 
 This repository owns CMeta reflection and metadata, ACE component/service
 composition, Plugin lifecycle, CFlow execution and CSTL containers. The local

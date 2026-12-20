@@ -5,10 +5,6 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
-      vcpkg_cache_version:
-        description: Exact published vcpkg-cache version
-        required: false
-        type: string
       salts_base_version:
         description: Exact published SaltsBase SDK version
         required: false
@@ -24,9 +20,8 @@ concurrency:
   cancel-in-progress: true
 env:
   SLATE_VERSION: '0.1.26'
-  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
-  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.31' }}
+  SALTS_CORE_VERSION: ${{ inputs.salts_cnet_version || '0.1.32' }}
 jobs:
   prepare:
     name: Download shared SDK inputs once
@@ -45,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: qigao/vcpkg-cache
-          ref: v${{ env.VCPKG_CACHE_VERSION }}
+          ref: master
           path: build/ci-infrastructure/vcpkg-cache
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -212,6 +207,7 @@ jobs:
             compiler = $env:SLATE_COMPILER
             base_version = $env:SALTS_BASE_VERSION
             base = (Get-Content -LiteralPath "$env:SALTS_BASE_ROOT/sdk-restore-receipt.json" -Raw | ConvertFrom-Json)
+            cache_source = $env:VCPKG_CACHE_SOURCE
             core_test_ref = $env:SALTS_CORE_REF
             core_test_version = $env:SALTS_CORE_VERSION
             native_tests = $env:RUN_NATIVE_TESTS
